@@ -582,7 +582,7 @@ export function GameRoomView({
                     key={latestPlayerMessage.id}
                     messageId={latestPlayerMessage.id}
                     text={bubbleText}
-                    durationMs={2_000}
+                    durationMs={5_000}
                     playerId={p.playerId}
                   />
                 )}
