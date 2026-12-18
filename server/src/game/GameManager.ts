@@ -912,6 +912,16 @@ export class GameManager {
       });
     }
 
+    room.phaseTimer = setInterval(() => {
+      if (room.status !== 'picking' || room.timeLeft <= 0) return;
+      room.timeLeft = Math.max(0, room.timeLeft - 1);
+      this.emitRoomEvent(room.roomId, 'timer_update', {
+        timeLeft: room.timeLeft,
+        status: room.status,
+      });
+    }, this.tickIntervalMs);
+    room.phaseTimer.unref();
+
     room.transitionTimer = setTimeout(() => {
       if (room.status === 'picking' && room.currentDrawerId === drawer.playerId) {
         const autoChoice = room.pendingChoices[0];
@@ -1052,6 +1062,7 @@ export class GameManager {
     room.lastRevealedWord = revealed;
     room.secretWord = null;
     room.pendingChoices = [];
+    room.timeLeft = Math.max(1, Math.ceil(this.roundEndDelayMs / 1000));
 
     if (room.currentDrawerId) {
       this.store.incrementPlayerStats(room.currentDrawerId, { drawingsCompleted: 1 });
@@ -1082,6 +1093,16 @@ export class GameManager {
     }
 
     room.turnIndex += 1;
+    room.phaseTimer = setInterval(() => {
+      if (room.status !== 'round_end' || room.timeLeft <= 0) return;
+      room.timeLeft = Math.max(0, room.timeLeft - 1);
+      this.emitRoomEvent(room.roomId, 'timer_update', {
+        timeLeft: room.timeLeft,
+        status: room.status,
+      });
+    }, this.tickIntervalMs);
+    room.phaseTimer.unref();
+
     room.transitionTimer = setTimeout(() => {
       if (this.rooms.has(room.roomId)) {
         this.beginWordSelectionTurn(room);

@@ -1,6 +1,8 @@
+import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private enabled = localStorage.getItem('aankibuki_sfx') !== 'off';
+  private enabled = safeLocalGet('aankibuki_sfx') !== 'off';
 
   isEnabled(): boolean {
     return this.enabled;
@@ -8,7 +10,7 @@ class SoundEngine {
 
   setEnabled(val: boolean): void {
     this.enabled = val;
-    localStorage.setItem('aankibuki_sfx', val ? 'on' : 'off');
+    safeLocalSet('aankibuki_sfx', val ? 'on' : 'off');
   }
 
   private getCtx(): AudioContext | null {

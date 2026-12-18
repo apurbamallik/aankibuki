@@ -9,6 +9,7 @@ import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
 import { emitWithAck, getSocket } from './services/socket';
 import { soundEngine } from './services/sound';
+import { safeLocalGet, safeLocalSet, safeSessionGet, safeSessionRemove, safeSessionSet } from './utils/safeStorage';
 import type {
   ChatMessage,
   PlayerAvatar,
@@ -22,19 +23,19 @@ import type {
 } from './types';
 
 function loadOrCreatePlayerId(): string {
-  const existing = localStorage.getItem('aankibuki_player_id');
+  const existing = safeLocalGet('aankibuki_player_id');
   if (existing) return existing;
   const created =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `p-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  localStorage.setItem('aankibuki_player_id', created);
+  safeLocalSet('aankibuki_player_id', created);
   return created;
 }
 
 function loadSavedAvatar(): PlayerAvatar {
   try {
-    const raw = localStorage.getItem('aankibuki_avatar');
+    const raw = safeLocalGet('aankibuki_avatar');
     if (raw) return JSON.parse(raw) as PlayerAvatar;
   } catch {
     // ignore
@@ -48,7 +49,7 @@ function loadSavedAvatar(): PlayerAvatar {
 }
 
 function loadSavedNickname(): string {
-  const existing = localStorage.getItem('aankibuki_nickname');
+  const existing = safeLocalGet('aankibuki_nickname');
   if (existing && existing.trim()) return existing;
   return generateRandomNickname();
 }
@@ -94,7 +95,7 @@ function MainApp() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const lastRoomCodeRef = useRef<string | null>(sessionStorage.getItem('aankibuki_last_room'));
+  const lastRoomCodeRef = useRef<string | null>(safeSessionGet('aankibuki_last_room'));
   const inviteAutoJoinDoneRef = useRef(false);
   const roomRef = useRef<PublicRoomSnapshot | null>(null);
   const myPlayerIdRef = useRef<string>(myPlayerId);
@@ -111,11 +112,11 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('aankibuki_nickname', nickname);
+    safeLocalSet('aankibuki_nickname', nickname);
   }, [nickname]);
 
   useEffect(() => {
-    localStorage.setItem('aankibuki_avatar', JSON.stringify(avatar));
+    safeLocalSet('aankibuki_avatar', JSON.stringify(avatar));
   }, [avatar]);
 
   const safeNickname = () => nicknameRef.current.trim() || generateRandomNickname();
@@ -133,8 +134,8 @@ function MainApp() {
 
   const enterRoomSuccess = useCallback((snap: PublicRoomSnapshot, pid: string) => {
     setMyPlayerId(pid);
-    localStorage.setItem('aankibuki_player_id', pid);
-    sessionStorage.setItem('aankibuki_last_room', snap.roomCode);
+    safeLocalSet('aankibuki_player_id', pid);
+    safeSessionSet('aankibuki_last_room', snap.roomCode);
     lastRoomCodeRef.current = snap.roomCode;
     window.history.replaceState({}, '', `/?room=${snap.roomCode}`);
     setRoom(snap);
@@ -193,7 +194,7 @@ function MainApp() {
               if (res.playerId) setMyPlayerId(res.playerId);
               hydrateRoomChat(res.room.roomCode);
             } else {
-              sessionStorage.removeItem('aankibuki_last_room');
+              safeSessionRemove('aankibuki_last_room');
               lastRoomCodeRef.current = null;
             }
           },
@@ -380,7 +381,7 @@ function MainApp() {
     };
 
     const onKicked = (payload: { reason?: string }) => {
-      sessionStorage.removeItem('aankibuki_last_room');
+      safeSessionRemove('aankibuki_last_room');
       lastRoomCodeRef.current = null;
       window.history.replaceState({}, '', '/');
       setRoom(null);
@@ -525,7 +526,7 @@ function MainApp() {
     localSqlite.flushChatBatch();
     const socket = getSocket();
     socket.emit('leave_room');
-    sessionStorage.removeItem('aankibuki_last_room');
+    safeSessionRemove('aankibuki_last_room');
     lastRoomCodeRef.current = null;
     window.history.replaceState({}, '', '/');
     setRoom(null);

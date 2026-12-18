@@ -3,13 +3,14 @@ services:
     name: aankibuki-api
     env: node
     plan: free
-    rootDir: server
     buildCommand: npm install && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 22.14.0
       - key: PORT
         value: 4000
       - key: CLIENT_URL

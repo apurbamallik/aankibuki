@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 
 interface ThemeContextValue {
   dark: boolean;
@@ -11,14 +12,11 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [dark, setDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem('aankibuki_theme');
-    return saved === 'dark';
-  });
+  const [dark, setDark] = useState<boolean>(() => safeLocalGet('aankibuki_theme') === 'dark');
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('aankibuki_theme', dark ? 'dark' : 'light');
+    safeLocalSet('aankibuki_theme', dark ? 'dark' : 'light');
   }, [dark]);
 
   return (

@@ -318,7 +318,7 @@ export function GameCanvas({
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-      <div className="laalpaar relative min-w-0 flex-1 overflow-hidden">
+      <div className={`laalpaar relative min-w-0 flex-1 overflow-hidden ${overlay ? 'min-h-[340px] sm:min-h-0' : ''}`}>
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -330,7 +330,7 @@ export function GameCanvas({
           aria-label="Drawing canvas"
           className={`block aspect-[1000/660] w-full touch-none select-none ${canDraw ? 'cursor-crosshair' : 'cursor-default'}`}
         />
-        {!canDraw && (
+        {!canDraw && !overlay && (
           <button
             type="button"
             onClick={handleDownloadPng}

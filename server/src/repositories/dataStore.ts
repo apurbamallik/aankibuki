@@ -6,8 +6,12 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const nodeRequire = createRequire(import.meta.url);
-function loadNodeSqlite(): typeof import('node:sqlite') {
-  return nodeRequire('node:sqlite') as typeof import('node:sqlite');
+function loadNodeSqlite(): typeof import('node:sqlite') | null {
+  try {
+    return nodeRequire('node:sqlite') as typeof import('node:sqlite');
+  } catch {
+    return null;
+  }
 }
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
@@ -250,8 +254,13 @@ export class DataStore {
   }
 
   private openSqlite(): void {
+    const sqliteMod = loadNodeSqlite();
+    if (!sqliteMod) {
+      this.skipDiskPersist = true;
+      return;
+    }
     fsSync.mkdirSync(path.dirname(this.sqlitePath), { recursive: true });
-    const { DatabaseSync: NodeDatabaseSync } = loadNodeSqlite();
+    const { DatabaseSync: NodeDatabaseSync } = sqliteMod;
     const db = new NodeDatabaseSync(this.sqlitePath);
     db.exec(`
       PRAGMA journal_mode = WAL;

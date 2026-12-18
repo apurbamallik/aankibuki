@@ -501,4 +501,29 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     await end2P;
     expect(reveals.length).toBe(5);
   });
+
+  it('ticks live countdown timer during word selection (picking phase)', async () => {
+    const host = await connectClient();
+    const p2 = await connectClient();
+    const created = await emitAck<{ ok: boolean; room: PublicRoomSnapshot }>(host, 'create_room', {
+      nickname: 'TimerHost',
+      isPublic: false,
+    });
+    expect(created.ok).toBe(true);
+    await emitAck(p2, 'join_room', { roomCode: created.room.roomCode, nickname: 'TimerGuesser' });
+
+    const pickingTicks: number[] = [];
+    p2.on('timer_update', (payload: { timeLeft: number; status?: string }) => {
+      if (payload.status === 'picking') {
+        pickingTicks.push(payload.timeLeft);
+      }
+    });
+
+    await emitAck(host, 'start_game');
+    await new Promise((r) => setTimeout(r, 120));
+
+    expect(pickingTicks.length).toBeGreaterThanOrEqual(2);
+    expect(pickingTicks[0]!).toBeLessThan(8);
+    expect(pickingTicks[1]!).toBeLessThan(pickingTicks[0]!);
+  });
 });
