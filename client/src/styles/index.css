@@ -465,7 +465,6 @@
   /* Keep the lobby's decorative mandala and kashful gently animated too. */
   .alpona-bg .ak-spin { animation: ak-spin 80s linear infinite !important; }
   .alpona-bg .ak-sway { animation: ak-sway 4.2s ease-in-out infinite !important; }
-  .ak-game-taxi { animation: ak-game-taxi-drive 24s linear infinite !important; }
   .ak-kash-sway { animation: ak-kash-sway 4.8s ease-in-out infinite !important; }
   .ak-kash-sway-reverse { animation: ak-kash-sway-reverse 5.3s ease-in-out infinite !important; }
 }
@@ -529,8 +528,7 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-bulb { animation: ak-pulse-glow 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .ak-kash-sway { animation: ak-kash-sway 4.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
 .ak-kash-sway-reverse { animation: ak-kash-sway-reverse 5.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
-.ak-game-taxi { animation: ak-game-taxi-drive 24s linear infinite; }
-@keyframes ak-game-taxi-drive { from { transform: translateX(-100%); } to { transform: translateX(calc(100vw + 100%)); } }
+.ak-game-taxi { transition: left 900ms linear; }
 .ak-kashful-landing .ak-kash-cluster { width: 76px; height: 112px; opacity: 0.62; }
 @media (min-width: 768px) {
   .ak-kashful-landing .ak-kash-cluster { width: 102px; height: 152px; }

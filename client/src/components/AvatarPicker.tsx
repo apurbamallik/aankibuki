@@ -73,10 +73,10 @@ export function AvatarPicker({ avatar, onChange, fullMode = false }: AvatarPicke
                     aria-label={p.label}
                     aria-pressed={isSelected}
                     title={p.label}
-                    className={`relative rounded-full transition-all duration-200 ease-out focus-visible:outline-none ${
+                    className={`relative flex shrink-0 items-center justify-center rounded-full p-0 transition-all duration-200 ease-out focus-visible:outline-none ${
                       isSelected
-                        ? 'scale-105 rounded-full border-[2.5px] border-white ring-[3px] ring-[#14213D] shadow-[0_6px_14px_rgba(20,33,61,0.18)] dark:border-[#182646] dark:ring-haldi'
-                        : 'opacity-90 hover:scale-105 hover:opacity-100'
+                        ? 'h-[62px] w-[62px] scale-105 border-[3px] border-white ring-2 ring-[#14213D] shadow-[0_6px_14px_rgba(20,33,61,0.18)] dark:border-[#182646] dark:ring-haldi'
+                        : 'h-11 w-11 border-0 opacity-90 hover:scale-105 hover:opacity-100'
                     }`}
                   >
                     <AvatarSvg

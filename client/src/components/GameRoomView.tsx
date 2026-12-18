@@ -5,7 +5,7 @@ import { useGamePreferences } from '../utils/gameSettings';
 import { AlponaStrip } from './Alpona';
 import { AvatarSvg } from './AvatarSvg';
 import { GameCanvas } from './GameCanvas';
-import { KashfulRoadDecor } from './KashfulRoadDecor';
+import { KolkataRoadScene } from './KolkataRoadScene';
 import { Confetti, Trophy, categoryEmoji } from './Illustrations';
 import { SettingsModal } from './Modals';
 
@@ -605,7 +605,11 @@ export function GameRoomView({
     <div
       className={`game-room alpona-bg relative isolate flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
     >
-      <KashfulRoadDecor />
+      <KolkataRoadScene
+        timeLeft={room.timeLeft}
+        duration={room.settings.drawTime}
+        isDrawing={room.status === 'drawing'}
+      />
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
         <div className="game-header-grid mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
