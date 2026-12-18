@@ -39,12 +39,12 @@ export function KaashPhool({ className = '' }: { className?: string }) {
     { x: 14, h: 96, d: 0 }, { x: 34, h: 128, d: 0.6 }, { x: 54, h: 108, d: 1.2 }, { x: 74, h: 140, d: 0.3 }, { x: 94, h: 100, d: 0.9 },
   ];
   return (
-    <svg viewBox="0 0 110 160" className={className} aria-hidden="true">
+    <svg viewBox="0 0 110 185" className={className} aria-hidden="true">
       {stems.map(({ x, h, d }) => (
         <g key={x} className="ak-sway" style={{ animationDelay: `${d}s` }}>
-          <path d={`M${x} 160 Q${x + 3} ${160 - h / 2} ${x} ${160 - h}`} stroke="#8DB07A" strokeWidth="3" fill="none" strokeLinecap="round" />
-          <path d={`M${x} ${160 - h} Q${x - 11} ${160 - h - 22} ${x} ${160 - h - 40} Q${x + 11} ${160 - h - 22} ${x} ${160 - h}Z`} fill="#fff" stroke="#E3E7EE" strokeWidth="1.5" />
-          <path d={`M${x} ${160 - h - 6} V${160 - h - 34}`} stroke="#E3E7EE" strokeWidth="1.2" />
+          <path d={`M${x} 185 Q${x + 3} ${185 - h / 2} ${x} ${185 - h}`} stroke="#8DB07A" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d={`M${x} ${185 - h} Q${x - 11} ${185 - h - 22} ${x} ${185 - h - 40} Q${x + 11} ${185 - h - 22} ${x} ${185 - h}Z`} fill="#fff" stroke="#E3E7EE" strokeWidth="1.5" />
+          <path d={`M${x} ${185 - h - 6} V${185 - h - 34}`} stroke="#E3E7EE" strokeWidth="1.2" />
         </g>
       ))}
     </svg>

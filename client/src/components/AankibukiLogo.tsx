@@ -31,7 +31,7 @@ export function AankibukiLogo({ compact = false, darkBg = false }: LogoProps) {
     return (
       <div className="inline-flex select-none items-center gap-2">
         <Palette size={34} />
-        <span className={`font-display text-2xl font-extrabold italic tracking-tight ${text}`}>Aankibuki</span>
+        <span className={`font-display text-2xl font-extrabold italic tracking-tight sm:text-[28px] lg:text-3xl ${text}`}>Aankibuki</span>
       </div>
     );
   }

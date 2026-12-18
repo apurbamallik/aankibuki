@@ -690,8 +690,8 @@ function MainApp() {
       onSelectWord={(wordId) => socket.emit('select_word', { wordId })}
       onEmitStroke={handleEmitStroke}
       onUndoStroke={() => {
-        socket.emit('undo_stroke', undefined, (res: { ok?: boolean; canvasHistory?: StrokeCommand[] }) => {
-          if (!res?.ok || !res.canvasHistory) return;
+        socket.timeout(5000).emit('undo_stroke', undefined, (error: Error | null, res: { ok?: boolean; canvasHistory?: StrokeCommand[] } | undefined) => {
+          if (error || !res?.ok || !res.canvasHistory) return;
           setRoom((prev) => prev ? { ...prev, canvasHistory: res.canvasHistory! } : prev);
         });
       }}

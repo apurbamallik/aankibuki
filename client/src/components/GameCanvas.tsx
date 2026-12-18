@@ -176,6 +176,7 @@ export function GameCanvas({
 }: GameCanvasProps) {
   const [prefs] = useGamePreferences();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const renderedStrokesRef = useRef<StrokeCommand[] | null>(null);
   const [tool, setTool] = useState<DrawTool>('brush');
   const [color, setColor] = useState<string>('#1E1B2E');
   const [size, setSize] = useState<number>(7);
@@ -223,10 +224,14 @@ export function GameCanvas({
         return;
       }
       activeCursor.style.transform = `translate3d(${activePointer.clientX - rect.frameLeft}px, ${activePointer.clientY - rect.frameTop}px, 0)`;
-      activeCursor.style.setProperty('--draw-cursor-size', `${Math.max(2, size * rect.width / CANVAS_W)}px`);
+      const strokeScale = tool === 'brush' ? 1.35 : tool === 'eraser' ? 1.7 : 0.75;
+      const logicalStrokeSize = tool === 'brush' ? Math.max(4, size * strokeScale)
+        : tool === 'eraser' ? Math.max(8, size * strokeScale)
+          : Math.max(2, size * strokeScale);
+      activeCursor.style.setProperty('--draw-cursor-size', `${Math.max(6, logicalStrokeSize * rect.width / CANVAS_W)}px`);
       activeCursor.style.visibility = 'visible';
     });
-  }, [canDraw, size]);
+  }, [canDraw, size, tool]);
 
   const refreshCanvasRect = useCallback(() => {
     const canvas = canvasRef.current;
@@ -352,7 +357,33 @@ export function GameCanvas({
   }, []);
 
   useEffect(() => {
-    redrawAll(strokes);
+    const previous = renderedStrokesRef.current;
+    if (!previous) {
+      redrawAll(strokes);
+      renderedStrokesRef.current = strokes;
+      return;
+    }
+    // The server's drawing history only appends, removes the tail group, or
+    // clears the board, so checking the endpoints is enough and stays O(1).
+    const isAppendOnly = previous.length <= strokes.length
+      && (previous.length === 0
+        || (previous[0]?.id === strokes[0]?.id
+          && previous[previous.length - 1]?.id === strokes[previous.length - 1]?.id));
+    if (isAppendOnly) {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        for (let index = previous.length; index < strokes.length; index += 1) {
+          const stroke = strokes[index];
+          if (stroke) renderStroke(ctx, stroke);
+        }
+      }
+    } else {
+      // Undo, clear, and round changes need a full replay. Normal incoming
+      // strokes are painted incrementally so history size does not add lag.
+      redrawAll(strokes);
+    }
+    renderedStrokesRef.current = strokes;
   }, [strokes, redrawAll]);
 
   const getNormalizedPoint = (e: React.PointerEvent<HTMLCanvasElement>): DrawPoint => {
@@ -437,7 +468,7 @@ export function GameCanvas({
 
     // Stream intermediate stroke chunk periodically during long continuous drags
     const now = performance.now();
-    if (now - lastFlushRef.current > 360 && pts.length >= 6) {
+    if (now - lastFlushRef.current > 80 && pts.length >= 4) {
       lastFlushRef.current = now;
       const chunk: StrokeCommand = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
