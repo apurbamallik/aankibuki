@@ -263,7 +263,8 @@ export function GameRoomView({
   };
 
   const inputDisabled = isDrawer && room.status === 'drawing';
-  const guessCharacterCount = [...input].filter((character) => !/\s/.test(character)).length;
+  const countGuessCharacters = (value: string) => [...value].filter((character) => !/[\s{}]/u.test(character)).length;
+  const guessCharacterCount = countGuessCharacters(input);
   const placeholder = me?.isSpectator
     ? 'Spectators can chat…'
     : isDrawer
@@ -540,8 +541,7 @@ export function GameRoomView({
           placeholder={placeholder}
           onChange={(e) => {
             const next = e.target.value;
-            const countWithoutSpaces = [...next].filter((character) => !/\s/.test(character)).length;
-            if (countWithoutSpaces <= 80) setInput(next);
+            if (countGuessCharacters(next) <= 80) setInput(next);
           }}
           onFocus={() => {
             setSendError('');
