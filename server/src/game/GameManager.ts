@@ -87,6 +87,7 @@ export interface RoomRuntime {
   turnOrder: string[];
   currentDrawerId: string | null;
   timeLeft: number;
+  drawingStartedAt: number;
   canvasHistory: StrokeCommand[];
   lastRevealedWord: string | null;
   createdAt: string;
@@ -117,8 +118,7 @@ export interface GameManagerOptions {
   finishedRoomTtlMs?: number;
 }
 
-const CORRECT_GUESS_BASE_POINTS = 50;
-const CORRECT_GUESS_SPEED_POINTS = 50;
+const CORRECT_GUESS_SPEED_POINTS = 100;
 const FIRST_CORRECT_GUESS_BONUS = 25;
 const DRAWER_POINTS_PER_CORRECT_GUESS = 25;
 
@@ -409,6 +409,7 @@ export class GameManager {
       turnOrder: [],
       currentDrawerId: null,
       timeLeft: 0,
+      drawingStartedAt: 0,
       canvasHistory: [],
       lastRevealedWord: null,
       createdAt: new Date().toISOString(),
@@ -1006,6 +1007,7 @@ export class GameManager {
     }
 
     room.timeLeft = room.settings.drawTime;
+    room.drawingStartedAt = Date.now();
     room.hintRevealTimes = buildHintRevealSchedule(
       room.settings.drawTime,
       room.settings.hintCount,
@@ -1348,10 +1350,12 @@ export class GameManager {
 
           const isFirstCorrectGuess = rankIdx === 0;
           const drawTime = Math.max(1, room.settings.drawTime);
-          const timeRemaining = Math.max(0, Math.min(drawTime, room.timeLeft));
-          const speedBonus = Math.floor((timeRemaining / drawTime) * CORRECT_GUESS_SPEED_POINTS);
+          const drawDurationMs = drawTime * 1000;
+          const elapsedMs = Math.max(0, Date.now() - room.drawingStartedAt);
+          const timeRemainingRatio = Math.max(0, Math.min(1, 1 - elapsedMs / drawDurationMs));
+          const speedBonus = Math.floor(timeRemainingRatio * CORRECT_GUESS_SPEED_POINTS);
           const firstGuessBonus = isFirstCorrectGuess ? FIRST_CORRECT_GUESS_BONUS : 0;
-          const guesserPoints = CORRECT_GUESS_BASE_POINTS + speedBonus + firstGuessBonus;
+          const guesserPoints = speedBonus + firstGuessBonus;
           player.roundScore += guesserPoints;
           player.score += guesserPoints;
 
@@ -1380,7 +1384,7 @@ export class GameManager {
             id: uuidv4(),
             playerId: player.playerId,
             nickname: player.nickname,
-            text: `${player.nickname} guessed the word! (+${guesserPoints} points${firstGuessBonus ? ', first guess bonus' : ''}${drawerPointsAwarded ? ` · drawer +${drawerPointsAwarded}` : ''})`,
+            text: `${player.nickname} guessed the word! (+${guesserPoints} points, ${speedBonus} speed bonus${firstGuessBonus ? ', first guess bonus' : ''}${drawerPointsAwarded ? ` · drawer +${drawerPointsAwarded}` : ''})`,
             type: 'correct',
             createdAt: now,
           } satisfies ChatMessage);
