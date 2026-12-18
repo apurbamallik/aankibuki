@@ -189,6 +189,11 @@
     bottom: calc(var(--layout-height, 100dvh) - var(--visible-top, 0px) - var(--visible-height, 100dvh));
     left: 5px;
     order: 0;
+    padding-bottom: 0;
+  }
+
+  .game-room-typing .mobile-guess-form form {
+    padding-bottom: 0;
   }
 }
 
