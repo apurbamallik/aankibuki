@@ -441,6 +441,15 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   /* Keep the Create Room button visibly highlighted when motion is reduced. */
   .shine::after { animation: none !important; transform: translateX(55%) skewX(-18deg); opacity: 0.8; }
+  /* Keep the slow decorative hero motion consistent across laptop and mobile. */
+  .hero-artwork .ak-spin { animation: ak-spin 80s linear infinite !important; }
+  .hero-artwork .ak-flower-spin { animation: ak-flower-spin 6.5s ease-in-out infinite !important; }
+  .hero-artwork .ak-flower-spin-rev { animation: ak-flower-spin-rev 7.2s ease-in-out infinite !important; }
+  .hero-artwork .ak-twinkle { animation: ak-twinkle 2.6s ease-in-out infinite !important; }
+  .hero-artwork .ak-bulb-glow { animation: ak-bulb-glow 2.4s ease-in-out infinite !important; }
+  .hero-artwork .ak-cloud-drift { animation: ak-cloud-drift 11s ease-in-out infinite !important; }
+  .hero-artwork .ak-cloud-drift-slow { animation: ak-cloud-drift 15s ease-in-out infinite reverse !important; }
+  .hero-artwork .ak-hero-float { animation: ak-hero-float 5.2s ease-in-out infinite !important; }
 }
 
 body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }

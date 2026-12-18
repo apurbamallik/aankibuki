@@ -704,6 +704,23 @@ function MainApp() {
           onResult(!error && response?.ok === true);
         });
       }}
+      onLikeDrawing={(onResult) => {
+        socket.timeout(5000).emit(
+          'like_drawing',
+          {},
+          (error: Error | null, response: { ok?: boolean; message?: ChatMessage } | undefined) => {
+            if (error || !response?.ok || !response.message) {
+              onResult(false);
+              return;
+            }
+            localSqlite.enqueueChat(room.roomCode, response.message);
+            setChatMessages((prev) => prev.some((message) => message.id === response.message!.id)
+              ? prev
+              : [...prev.slice(-149), response.message!]);
+            onResult(true);
+          },
+        );
+      }}
       onSendReaction={(emoji, onResult) => {
         socket.timeout(5000).emit('send_reaction', { emoji }, (error: Error | null, response: { ok?: boolean } | undefined) => {
           onResult(!error && response?.ok === true);

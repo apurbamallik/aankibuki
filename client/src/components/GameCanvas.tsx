@@ -182,6 +182,8 @@ export function GameCanvas({
   const [size, setSize] = useState<number>(7);
   const drawingCursorRef = useRef<HTMLDivElement | null>(null);
   const pointerPositionRef = useRef<{ clientX: number; clientY: number; pointerType: string } | null>(null);
+  const canvasRectRef = useRef<{ left: number; top: number; width: number; height: number; frameLeft: number; frameTop: number } | null>(null);
+  const cursorFrameRef = useRef<number | null>(null);
   const lastNonEraserToolRef = useRef<DrawTool>('brush');
   const strokeSizeRef = useRef<number>(7);
 
@@ -206,22 +208,43 @@ export function GameCanvas({
 
   const syncDrawingCursor = useCallback(() => {
     const cursor = drawingCursorRef.current;
-    const canvas = canvasRef.current;
     const pointer = pointerPositionRef.current;
-    if (!cursor || !canvas || !canDraw || !pointer || pointer.pointerType === 'touch') {
+    if (!cursor || !canDraw || !pointer || pointer.pointerType === 'touch') {
       if (cursor) cursor.style.visibility = 'hidden';
       return;
     }
-
-    const frame = canvas.parentElement;
-    if (!frame) return;
-    const frameRect = frame.getBoundingClientRect();
-    const canvasRect = canvas.getBoundingClientRect();
-    cursor.style.left = `${pointer.clientX - frameRect.left}px`;
-    cursor.style.top = `${pointer.clientY - frameRect.top}px`;
-    cursor.style.setProperty('--draw-cursor-size', `${Math.max(2, size * canvasRect.width / CANVAS_W)}px`);
-    cursor.style.visibility = 'visible';
+    if (cursorFrameRef.current !== null) return;
+    cursorFrameRef.current = window.requestAnimationFrame(() => {
+      cursorFrameRef.current = null;
+      const activeCursor = drawingCursorRef.current;
+      const activePointer = pointerPositionRef.current;
+      const rect = canvasRectRef.current;
+      if (!activeCursor || !canDraw || !activePointer || !rect || activePointer.pointerType === 'touch') {
+        if (activeCursor) activeCursor.style.visibility = 'hidden';
+        return;
+      }
+      activeCursor.style.transform = `translate3d(${activePointer.clientX - rect.frameLeft}px, ${activePointer.clientY - rect.frameTop}px, 0)`;
+      activeCursor.style.setProperty('--draw-cursor-size', `${Math.max(2, size * rect.width / CANVAS_W)}px`);
+      activeCursor.style.visibility = 'visible';
+    });
   }, [canDraw, size]);
+
+  const refreshCanvasRect = useCallback(() => {
+    const canvas = canvasRef.current;
+    const frame = canvas?.parentElement;
+    if (!canvas || !frame) return;
+    const rect = canvas.getBoundingClientRect();
+    const frameRect = frame.getBoundingClientRect();
+    canvasRectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      frameLeft: frameRect.left,
+      frameTop: frameRect.top,
+    };
+    syncDrawingCursor();
+  }, [syncDrawingCursor]);
 
   const trackDrawingCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerPositionRef.current = {
@@ -229,7 +252,13 @@ export function GameCanvas({
       clientY: e.clientY,
       pointerType: e.pointerType,
     };
-    syncDrawingCursor();
+    if (!canvasRectRef.current) refreshCanvasRect();
+    else syncDrawingCursor();
+  };
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    refreshCanvasRect();
+    trackDrawingCursor(e);
   };
 
   const hideDrawingCursor = () => {
@@ -240,6 +269,22 @@ export function GameCanvas({
   useEffect(() => {
     syncDrawingCursor();
   }, [syncDrawingCursor, tool, color]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    refreshCanvasRect();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refreshCanvasRect);
+    observer?.observe(canvas);
+    window.addEventListener('resize', refreshCanvasRect);
+    window.addEventListener('scroll', refreshCanvasRect, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', refreshCanvasRect);
+      window.removeEventListener('scroll', refreshCanvasRect, true);
+      if (cursorFrameRef.current !== null) window.cancelAnimationFrame(cursorFrameRef.current);
+    };
+  }, [refreshCanvasRect]);
 
   useEffect(() => {
     if (!canDraw) return;
@@ -302,7 +347,7 @@ export function GameCanvas({
   const getNormalizedPoint = (e: React.PointerEvent<HTMLCanvasElement>): DrawPoint => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 500, y: 500 };
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvasRectRef.current ?? canvas.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 1000;
     const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 1000;
     return {
@@ -440,7 +485,7 @@ export function GameCanvas({
           height={CANVAS_H}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerEnter={trackDrawingCursor}
+          onPointerEnter={handlePointerEnter}
           onPointerLeave={hideDrawingCursor}
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}

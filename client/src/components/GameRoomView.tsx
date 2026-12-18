@@ -67,6 +67,7 @@ interface GameRoomViewProps {
   onUndoStroke: () => void;
   onClearCanvas: () => void;
   onSendGuessOrChat: (text: string, onResult: (ok: boolean) => void) => void;
+  onLikeDrawing: (onResult: (ok: boolean) => void) => void;
   onSendReaction: (emoji: string, onResult: (ok: boolean) => void) => void;
   onPlayAgain: () => void;
   onLeaveRoom: () => void;
@@ -157,6 +158,7 @@ export function GameRoomView({
   onUndoStroke,
   onClearCanvas,
   onSendGuessOrChat,
+  onLikeDrawing,
   onSendReaction,
   onPlayAgain,
   onLeaveRoom,
@@ -188,11 +190,13 @@ export function GameRoomView({
     if (ratedTurn === turnKey || reactionPending) return;
     setReactionPending(true);
     setReactionError('');
-    onSendReaction(emoji, (ok) => {
+    const finishRating = (ok: boolean) => {
       setReactionPending(false);
       if (ok) setRatedTurn(turnKey);
       else setReactionError('Like could not be sent. Tap to retry.');
-    });
+    };
+    if (emoji === '👍') onLikeDrawing(finishRating);
+    else onSendReaction(emoji, finishRating);
   };
 
   useEffect(() => {

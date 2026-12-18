@@ -37,18 +37,20 @@ export function HeroIllustration() {
       <svg
         viewBox="0 0 400 400"
         aria-hidden="true"
-        className="ak-spin pointer-events-none absolute left-1/2 top-[47%] z-0 h-[84%] w-[84%] -translate-x-1/2 -translate-y-1/2 opacity-45 dark:opacity-20"
+        className="pointer-events-none absolute left-1/2 top-[47%] z-0 h-[84%] w-[84%] -translate-x-1/2 -translate-y-1/2 opacity-45 dark:opacity-20"
       >
-        <circle
-          cx="200"
-          cy="200"
-          r="190"
-          fill="none"
-          stroke="#F4B731"
-          strokeWidth="2"
-          strokeDasharray="8 12"
-          strokeLinecap="round"
-        />
+        <g className="ak-spin">
+          <circle
+            cx="200"
+            cy="200"
+            r="190"
+            fill="none"
+            stroke="#F4B731"
+            strokeWidth="2"
+            strokeDasharray="8 12"
+            strokeLinecap="round"
+          />
+        </g>
       </svg>
 
       {/* Ambient drifting clouds */}

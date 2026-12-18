@@ -102,6 +102,7 @@ export interface RoomRuntime {
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
   drawingLikes: Set<string>;
+  drawingLikeMessages: Map<string, ChatMessage>;
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
@@ -422,6 +423,7 @@ export class GameManager {
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
       drawingLikes: new Set(),
+      drawingLikeMessages: new Map(),
       phaseTimer: null,
       transitionTimer: null,
       disconnectTimers: new Map(),
@@ -904,6 +906,7 @@ export class GameManager {
     room.hintRevealTimes = [];
     room.correctGuessOrder = [];
     room.drawingLikes.clear();
+    room.drawingLikeMessages.clear();
     room.canvasHistory = [];
     room.lastRevealedWord = null;
     room.timeLeft = Math.ceil(this.pickTimeoutMs / 1000);
@@ -1439,53 +1442,73 @@ export class GameManager {
     return { ok: true, result: 'chat' };
   }
 
+  likeDrawing(socketId: string): { ok: boolean; error?: string; message?: ChatMessage } {
+    const ctx = this.getSocketContext(socketId);
+    if (!ctx) return { ok: false, error: 'You are not in a room' };
+    const { room, player } = ctx;
+    if (!this.io) return { ok: false, error: 'Realtime server is unavailable' };
+    if (room.status !== 'drawing') return { ok: false, error: 'Likes are only available while someone is drawing' };
+    if (player.isSpectator) return { ok: false, error: 'Spectators cannot like drawings' };
+    if (player.playerId === room.currentDrawerId) return { ok: false, error: 'You cannot like your own drawing' };
+    const existingLike = room.drawingLikeMessages.get(player.playerId);
+    if (existingLike) return { ok: true, message: existingLike };
+    if (room.drawingLikes.has(player.playerId)) return { ok: false, error: 'You already rated this drawing' };
+
+    room.drawingLikes.add(player.playerId);
+    const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
+    const likeMessage: ChatMessage = {
+      id: uuidv4(),
+      playerId: player.playerId,
+      nickname: player.nickname,
+      text: `${player.nickname} liked the drawing`,
+      type: 'like',
+      ...(drawer ? { targetPlayerId: drawer.playerId } : {}),
+      createdAt: Date.now(),
+    };
+    room.drawingLikeMessages.set(player.playerId, likeMessage);
+
+    if (isMongoReady()) {
+      void DrawingLikeModel.create({
+        id: likeMessage.id,
+        roomId: room.roomId,
+        roomCode: room.roomCode,
+        round: room.currentRound,
+        drawerPlayerId: drawer?.playerId ?? null,
+        playerId: player.playerId,
+        nickname: player.nickname,
+        createdAt: new Date(likeMessage.createdAt),
+      }).catch((error: unknown) => {
+        console.warn('[DrawingLike] Could not persist like event:', error);
+      });
+    }
+
+    if (drawer) {
+      drawer.score += 10;
+      drawer.roundScore += 10;
+      this.persistRoomMeta(room);
+    }
+    this.emitRoomEvent(room.roomId, 'drawing_liked', likeMessage);
+    this.emitRoomEvent(room.roomId, 'chat_message', likeMessage);
+    this.emitRoomEvent(room.roomId, 'emoji_reaction', {
+      id: uuidv4(),
+      playerId: player.playerId,
+      nickname: player.nickname,
+      emoji: '👍',
+    });
+    if (drawer) this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
+    return { ok: true, message: likeMessage };
+  }
+
   sendReaction(socketId: string, emoji: string): boolean {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return false;
-    const allowed = ['🔥', '👏', '😂', '😮', '❤️', '🎨', '🐟', '🥟', '👍', '👎'];
+    const allowed = ['🔥', '👏', '😂', '😮', '❤️', '🎨', '🐟', '🥟', '👎'];
     if (!allowed.includes(emoji)) return false;
 
-    if (emoji === '👍' || emoji === '👎') {
+    if (emoji === '👎') {
       const { room, player } = ctx;
       if (room.status !== 'drawing' || player.isSpectator || player.playerId === room.currentDrawerId || room.drawingLikes.has(player.playerId)) return false;
       room.drawingLikes.add(player.playerId);
-      if (emoji === '👍') {
-        const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
-        const likeMessage: ChatMessage = {
-          id: uuidv4(),
-          playerId: player.playerId,
-          nickname: player.nickname,
-          text: `${player.nickname} liked the drawing`,
-          type: 'like',
-          ...(drawer ? { targetPlayerId: drawer.playerId } : {}),
-          createdAt: Date.now(),
-        };
-        // Keep an online audit record when MongoDB is configured, then deliver
-        // the dedicated event to every connected member of this room.
-        if (isMongoReady()) {
-          void DrawingLikeModel.create({
-            id: likeMessage.id,
-            roomId: room.roomId,
-            roomCode: room.roomCode,
-            round: room.currentRound,
-            drawerPlayerId: drawer?.playerId ?? null,
-            playerId: player.playerId,
-            nickname: player.nickname,
-            createdAt: new Date(likeMessage.createdAt),
-          }).catch((error: unknown) => {
-            console.warn('[DrawingLike] Could not persist like event:', error);
-          });
-        }
-        this.emitRoomEvent(room.roomId, 'drawing_liked', likeMessage);
-        // Keep generic chat clients compatible during staggered deployments.
-        this.emitRoomEvent(room.roomId, 'chat_message', likeMessage);
-        if (drawer) {
-          drawer.score += 10;
-          drawer.roundScore += 10;
-          this.persistRoomMeta(room);
-          this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
-        }
-      }
     }
 
     this.emitRoomEvent(ctx.room.roomId, 'emoji_reaction', {
