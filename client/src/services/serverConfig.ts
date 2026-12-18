@@ -83,27 +83,56 @@ export function setCustomServerUrl(rawUrl: string): string {
 export function isStaticOnlyHostname(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
-  return host.endsWith('.vercel.app') || host.endsWith('.netlify.app') || host.endsWith('.pages.dev');
+  return (
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.github.io') ||
+    host.endsWith('.surge.sh') ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com')
+  );
 }
 
-export async function probeBackendHealth(baseUrl: string): Promise<boolean> {
-  if (!baseUrl || typeof fetch !== 'function') return false;
+export type BackendProbeResult = 'ok' | 'missing' | 'waking';
+
+export async function probeBackendStatus(
+  baseUrl: string,
+  timeoutMs = 4500,
+): Promise<BackendProbeResult> {
+  if (!baseUrl || typeof fetch !== 'function') return 'missing';
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const t = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+  const t = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
     const res = await fetch(`${baseUrl}/api/health`, {
       mode: 'cors',
       cache: 'no-store',
       ...(ctrl ? { signal: ctrl.signal } : {}),
     });
-    if (!res.ok) return false;
+    if (res.status === 404) return 'missing';
+    if (!res.ok) return 'waking';
     const ct = res.headers.get('content-type') ?? '';
-    if (!ct.includes('application/json')) return false;
+    if (!ct.includes('application/json')) return 'missing';
     const data = (await res.json()) as { status?: string };
-    return data?.status === 'ok';
+    return data?.status === 'ok' ? 'ok' : 'missing';
   } catch {
-    return false;
+    if (
+      typeof window !== 'undefined' &&
+      baseUrl === window.location.origin &&
+      isStaticOnlyHostname()
+    ) {
+      return 'missing';
+    }
+    return 'waking';
   } finally {
     if (t) clearTimeout(t);
   }
+}
+
+export async function probeBackendHealth(
+  baseUrl: string,
+  timeoutMs = 6000,
+): Promise<boolean> {
+  const status = await probeBackendStatus(baseUrl, timeoutMs);
+  return status === 'ok';
 }

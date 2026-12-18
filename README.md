@@ -156,20 +156,21 @@ Open `http://localhost:5173` in two browser windows (or a phone on the same LAN)
 
 ## Production Deployment Guide
 
-### 1. Database (MongoDB Atlas + Optional Redis)
-1. Create a free/shared cluster in **MongoDB Atlas**, create a database user, allow network access (`0.0.0.0/0` for Render or specific egress IPs), and copy the `mongodb+srv://...` connection URI (`MONGODB_URI`).
-2. *(Optional for multi-instance scaling)* Provision an Upstash / Render Redis instance and copy its `redis://...` URL (`REDIS_URL`).
+### Option A — 1-Click All-in-One Deploy (Render / Railway / Docker)
+Render (`render.yaml`), Railway (`railway.toml`), and Docker (`Dockerfile`) all build **both** the Vite frontend (`client/dist`) and Express + Socket.IO server (`server/dist`) from the repository root and serve everything from one HTTPS URL (built-in `node:sqlite`, zero extra config required).
 
-### 2. Backend (Render)
-1. Connect your repository to **Render** using the included `render.yaml` (`rootDir: server`, `buildCommand: npm install && npm run build`, `startCommand: npm run start`, health check `/api/health`).
-2. Set environment secrets in the Render dashboard: `MONGODB_URI`, `CLIENT_URL` (your Vercel URL), `ADMIN_USERNAME`, strong `ADMIN_PASSWORD`, and `JWT_SECRET`.
+1. **Render Blueprint**: Deploy directly via `https://render.com/deploy?repo=https://github.com/apurbamallik/aankibuki` (or connect repo with root directory empty, Build Command `npm install --include=dev && npm run build`, Start Command `npm run start`, Health Check `/api/health`).
+2. **Railway / Docker / Fly**: Uses `railway.toml` or `Dockerfile` (`NODE_VERSION 22.14.0`).
 
-### 3. Frontend (Vercel)
-1. Import the project root in **Vercel** (auto-detected via `vercel.json`: `buildCommand: npm --workspace=client run build`, `outputDirectory: client/dist`).
-2. Add Environment Variables in Vercel:
+### Option B — Split Deploy (Vercel Frontend + Render/Node Backend)
+Vercel serves static files cleanly via `vercel.json`, while real-time Socket.IO rooms require a persistent Node server:
+
+1. Deploy the backend via Option A (Render / Railway / Docker) and copy its public `https://...` URL.
+2. In **Vercel → Project Settings → Environment Variables**, add:
    - `VITE_API_URL=https://your-render-service.onrender.com`
    - `VITE_SOCKET_URL=https://your-render-service.onrender.com`
-3. Redeploy so the browser connects directly to your Render Socket.IO + REST backend.
+   *(Or open the Vercel site and paste your backend URL inside the **Connect Multiplayer Server** popup — no rebuild required.)*
+3. *(Optional cloud DB scaling)* Add `MONGODB_URI` / `REDIS_URL` if running multiple instances.
 
 ---
 

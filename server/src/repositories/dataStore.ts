@@ -1,6 +1,7 @@
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -259,9 +260,33 @@ export class DataStore {
       this.skipDiskPersist = true;
       return;
     }
-    fsSync.mkdirSync(path.dirname(this.sqlitePath), { recursive: true });
     const { DatabaseSync: NodeDatabaseSync } = sqliteMod;
-    const db = new NodeDatabaseSync(this.sqlitePath);
+    const candidates = [
+      this.sqlitePath,
+      path.join(os.tmpdir(), 'aankibuki-data', path.basename(this.sqlitePath)),
+    ];
+    let db: DatabaseSync | null = null;
+    for (const candidate of candidates) {
+      try {
+        fsSync.mkdirSync(path.dirname(candidate), { recursive: true });
+        db = new NodeDatabaseSync(candidate);
+        this.sqlitePath = candidate;
+        break;
+      } catch (err) {
+        if (candidate === candidates[candidates.length - 1]) {
+          console.warn(
+            `[Aankibuki] SQLite disk unavailable (${err instanceof Error ? err.message : String(err)}); running in-memory`,
+          );
+          this.skipDiskPersist = true;
+          this.sqliteDb = null;
+          return;
+        }
+      }
+    }
+    if (!db) {
+      this.skipDiskPersist = true;
+      return;
+    }
     db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;

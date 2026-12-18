@@ -12,8 +12,7 @@ import {
   SERVER_CHANGED_EVENT,
   getBackendBaseUrl,
   getConfiguredExternalBackendUrl,
-  isStaticOnlyHostname,
-  probeBackendHealth,
+  probeBackendStatus,
 } from './services/serverConfig';
 import { emitWithAck, getSocket } from './services/socket';
 import { soundEngine } from './services/sound';
@@ -171,13 +170,9 @@ function MainApp() {
     const checkStaticHostDuringInvite = () => {
       if (roomRef.current) return;
       staticProbeFailures += 1;
-      if (
-        !getConfiguredExternalBackendUrl() &&
-        isStaticOnlyHostname() &&
-        staticProbeFailures >= 2
-      ) {
-        void probeBackendHealth(getBackendBaseUrl()).then((healthy) => {
-          if (!healthy && !roomRef.current) {
+      if (!getConfiguredExternalBackendUrl() && staticProbeFailures >= 2) {
+        void probeBackendStatus(getBackendBaseUrl(), 4500).then((status) => {
+          if (status === 'missing' && !roomRef.current) {
             inviteAutoJoinDoneRef.current = false;
             setJoiningViaLink(false);
             setErrorBanner(BACKEND_MISSING_CODE);

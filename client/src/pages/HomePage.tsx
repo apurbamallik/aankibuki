@@ -477,7 +477,11 @@ export function HomePage({
       <AlponaStrip className="relative z-20 shrink-0 shadow-[0_-2px_6px_rgba(200,32,47,0.18)]" />
 
       <HowToPlayModal open={modal === 'how'} onClose={() => setModal(null)} />
-      <SettingsModal open={modal === 'settings'} onClose={() => setModal(null)} />
+      <SettingsModal
+        open={modal === 'settings'}
+        onClose={() => setModal(null)}
+        onOpenServerSetup={() => setModal('server')}
+      />
       <GlobalLeaderboardModal open={modal === 'board'} onClose={() => setModal(null)} />
       <BackendSetupModal
         open={modal === 'server'}

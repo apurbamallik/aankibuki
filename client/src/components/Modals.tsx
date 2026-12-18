@@ -25,7 +25,7 @@ import { api } from '../services/api';
 import {
   getConfiguredExternalBackendUrl,
   normalizeServerUrl,
-  probeBackendHealth,
+  probeBackendStatus,
   setCustomServerUrl,
 } from '../services/serverConfig';
 import { resetSocketConnection } from '../services/socket';
@@ -145,7 +145,15 @@ export function WordPacksModal({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
-export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsModal({
+  open,
+  onClose,
+  onOpenServerSetup,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOpenServerSetup?: () => void;
+}) {
   const { dark, toggleDark } = useTheme();
   const [prefs, updatePrefs] = useGamePreferences();
   const [sqliteStats, setSqliteStats] = useState<LocalSqliteStats | null>(null);
@@ -327,6 +335,31 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             Clear
           </button>
         </div>
+
+        {/* Multiplayer backend connection */}
+        {onOpenServerSetup && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Server className="h-5 w-5 shrink-0 text-ink" />
+              <div className="min-w-0">
+                <p className="font-display text-sm font-bold leading-tight">Multiplayer Server</p>
+                <p className="truncate text-xs text-muted">
+                  {getConfiguredExternalBackendUrl() || 'Default host origin'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenServerSetup();
+              }}
+              className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold text-ink transition hover:border-haldi"
+            >
+              Configure
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -487,10 +520,18 @@ export function BackendSetupModal({
     setStatusOk(null);
 
     try {
-      const ok = await probeBackendHealth(normalized);
-      if (!ok) {
+      let status = await probeBackendStatus(normalized, 15_000);
+      if (status === 'waking') {
+        setStatusOk('Server is waking up on free tier — retrying once…');
+        await new Promise((r) => setTimeout(r, 3000));
+        status = await probeBackendStatus(normalized, 20_000);
+      }
+      if (status !== 'ok') {
+        setStatusOk(null);
         setStatusError(
-          `Could not verify ${normalized}/api/health yet. Make sure your Render server finished deploying and try again.`,
+          status === 'missing'
+            ? `${normalized}/api/health returned 404 or HTML. Enter your Node/Render backend URL, not the Vercel URL.`
+            : `Could not reach ${normalized}/api/health yet (server may still be deploying/booting). Please try again in a few seconds.`,
         );
         return;
       }
