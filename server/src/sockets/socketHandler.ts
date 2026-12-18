@@ -35,6 +35,8 @@ const DrawingLikeContextSchema = z.object({
   drawerPlayerId: z.string().max(64).nullable().optional(),
   round: z.number().int().nonnegative().optional(),
   turnIndex: z.number().int().nonnegative().optional(),
+  drawingId: z.string().max(200).optional(),
+  liked: z.boolean().optional(),
 }).partial();
 
 const PlayPublicSchema = z.object({
@@ -147,6 +149,9 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
 
         replyAck(ack, { ok: true, room: res.room, playerId: res.playerId, joinedExisting: res.joinedExisting });
         io.emit('online_count', { onlinePlayers: gameManager.getOnlineCount() });
+        void gameManager.getDrawingLikeState(socket.id)
+          .then((state) => { if (state) socket.emit('drawing:like_state', state); })
+          .catch((error: unknown) => console.warn('[DrawingLike] Could not restore like state:', error));
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Matchmaking failed';
         replyAck(ack, { ok: false, error: msg });
@@ -205,6 +210,9 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
         playerId: res.playerId,
         reconnected: res.reconnected,
       });
+      void gameManager.getDrawingLikeState(socket.id)
+        .then((state) => { if (state) socket.emit('drawing:like_state', state); })
+        .catch((error: unknown) => console.warn('[DrawingLike] Could not restore like state:', error));
     };
 
     socket.on('join_room', handleJoinOrReconnect);

@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { isMongoReady } from '../config/db.js';
-import { DrawingLikeModel, RoomModel } from '../models/schemas.js';
+import { RoomModel } from '../models/schemas.js';
 import { DataStore, dataStore as defaultStore } from '../repositories/dataStore.js';
 import {
   ChatMessage,
@@ -89,6 +89,9 @@ export interface RoomRuntime {
   timeLeft: number;
   drawingStartedAt: number;
   canvasHistory: StrokeCommand[];
+  drawingId: string | null;
+  drawingLikeCount: number;
+  drawingDislikeCount: number;
   lastRevealedWord: string | null;
   createdAt: string;
 
@@ -101,8 +104,6 @@ export interface RoomRuntime {
   usedWordIds: Set<string>;
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
-  drawingLikes: Set<string>;
-  drawingLikeMessages: Map<string, ChatMessage>;
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
@@ -297,6 +298,9 @@ export class GameManager {
       timeLeft: room.timeLeft,
       usedWordCount: room.usedWordIds.size,
       canvasHistory: [...room.canvasHistory],
+      drawingId: room.drawingId,
+      drawingLikeCount: room.drawingLikeCount,
+      drawingDislikeCount: room.drawingDislikeCount,
       lastRevealedWord: room.lastRevealedWord,
     };
   }
@@ -412,6 +416,9 @@ export class GameManager {
       timeLeft: 0,
       drawingStartedAt: 0,
       canvasHistory: [],
+      drawingId: null,
+      drawingLikeCount: 0,
+      drawingDislikeCount: 0,
       lastRevealedWord: null,
       createdAt: new Date().toISOString(),
       secretWord: null,
@@ -422,8 +429,6 @@ export class GameManager {
       usedWordIds: new Set<string>(),
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
-      drawingLikes: new Set(),
-      drawingLikeMessages: new Map(),
       phaseTimer: null,
       transitionTimer: null,
       disconnectTimers: new Map(),
@@ -626,6 +631,42 @@ export class GameManager {
     const player = room.players.find((p) => p.playerId === ref.playerId);
     if (!player) return null;
     return { room, player };
+  }
+
+  async getDrawingLikeState(socketId: string): Promise<{
+    roomId: string;
+    drawingId: string | null;
+    userId: string;
+    liked: boolean;
+    disliked: boolean;
+    reacted: boolean;
+    totalLikes: number;
+    totalDislikes: number;
+  } | null> {
+    const ctx = this.getSocketContext(socketId);
+    if (!ctx) return null;
+    const { room, player } = ctx;
+    if (!room.drawingId) {
+      return {
+        roomId: room.roomId,
+        drawingId: null,
+        userId: player.playerId,
+        liked: false,
+        disliked: false,
+        reacted: false,
+        totalLikes: 0,
+        totalDislikes: 0,
+      };
+    }
+    const summary = await this.store.getDrawingLikeSummary(room.drawingId, player.playerId);
+    room.drawingLikeCount = summary.totalLikes;
+    room.drawingDislikeCount = summary.totalDislikes;
+    return {
+      roomId: room.roomId,
+      drawingId: room.drawingId,
+      userId: player.playerId,
+      ...summary,
+    };
   }
 
   toggleReady(socketId: string, ready?: boolean): PublicRoomSnapshot | null {
@@ -896,14 +937,15 @@ export class GameManager {
 
     room.status = 'picking';
     room.currentDrawerId = drawer.playerId;
+    room.drawingId = uuidv4();
+    room.drawingLikeCount = 0;
+    room.drawingDislikeCount = 0;
     room.secretWord = null;
     room.pendingChoices = choices;
     room.pendingComboSources = comboSources;
     room.revealedIndices.clear();
     room.hintRevealTimes = [];
     room.correctGuessOrder = [];
-    room.drawingLikes.clear();
-    room.drawingLikeMessages.clear();
     room.canvasHistory = [];
     room.lastRevealedWord = null;
     room.timeLeft = Math.ceil(this.pickTimeoutMs / 1000);
@@ -1441,8 +1483,27 @@ export class GameManager {
 
   async likeDrawing(
     socketId: string,
-    details?: { roomId?: string; roomCode?: string; playerId?: string; drawerPlayerId?: string | null; round?: number; turnIndex?: number },
-  ): Promise<{ ok: boolean; error?: string; message?: ChatMessage }> {
+    details?: {
+      roomId?: string;
+      roomCode?: string;
+      playerId?: string;
+      drawerPlayerId?: string | null;
+      round?: number;
+      turnIndex?: number;
+      drawingId?: string;
+      liked?: boolean;
+    },
+  ): Promise<{
+    ok: boolean;
+    error?: string;
+    message?: ChatMessage;
+    drawingId?: string;
+    liked?: boolean;
+    disliked?: boolean;
+    reacted?: boolean;
+    totalLikes?: number;
+    totalDislikes?: number;
+  }> {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'You are not in a room' };
     const { room, player } = ctx;
@@ -1453,61 +1514,95 @@ export class GameManager {
     if (details?.drawerPlayerId !== undefined && details.drawerPlayerId !== room.currentDrawerId) return { ok: false, error: 'The drawing turn changed. Please retry.' };
     if (details?.round !== undefined && details.round !== room.currentRound) return { ok: false, error: 'The round changed. Please retry.' };
     if (details?.turnIndex !== undefined && details.turnIndex !== room.turnIndex) return { ok: false, error: 'The drawing turn changed. Please retry.' };
+    if (!room.drawingId || (details?.drawingId && details.drawingId !== room.drawingId)) return { ok: false, error: 'The drawing changed. Please retry.' };
     if (room.status !== 'drawing') return { ok: false, error: 'Likes are only available while someone is drawing' };
     if (player.isSpectator) return { ok: false, error: 'Spectators cannot like drawings' };
     if (player.playerId === room.currentDrawerId) return { ok: false, error: 'You cannot like your own drawing' };
-    const existingLike = room.drawingLikeMessages.get(player.playerId);
-    if (existingLike) return { ok: true, message: existingLike };
-    if (room.drawingLikes.has(player.playerId)) return { ok: false, error: 'You already rated this drawing' };
-
-    room.drawingLikes.add(player.playerId);
+    const liked = details?.liked ?? true;
     const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
-    const likeMessage: ChatMessage = {
-      id: uuidv4(),
-      playerId: player.playerId,
-      nickname: player.nickname,
-      text: `${player.nickname} liked the drawing`,
-      type: 'like',
-      ...(drawer ? { targetPlayerId: drawer.playerId } : {}),
-      createdAt: Date.now(),
-    };
-    room.drawingLikeMessages.set(player.playerId, likeMessage);
+    if (!drawer) return { ok: false, error: 'The drawer is no longer in this room' };
 
-    if (isMongoReady()) {
-      // Persist in the background so a slow Render/Mongo link cannot delay
-      // the live chat broadcast or the acknowledgement to the Like button.
-      void DrawingLikeModel.create({
-        id: likeMessage.id,
+    let result: Awaited<ReturnType<DataStore['setDrawingReaction']>>;
+    try {
+      result = await this.store.setDrawingReaction({
+        drawingId: room.drawingId,
         roomId: room.roomId,
         roomCode: room.roomCode,
         round: room.currentRound,
         turnIndex: room.turnIndex,
-        drawerPlayerId: drawer?.playerId ?? null,
+        drawerPlayerId: drawer.playerId,
         playerId: player.playerId,
         nickname: player.nickname,
-        text: likeMessage.text,
-        targetPlayerId: drawer?.playerId ?? null,
-        createdAt: new Date(likeMessage.createdAt),
-      }).catch((error: unknown) => {
-        console.warn('[DrawingLike] Could not persist like event:', error);
+      }, liked);
+    } catch (error) {
+      console.error('[DrawingLike] Persistence failed:', error);
+      return { ok: false, error: 'Could not save your like. Please retry.' };
+    }
+
+    if (result.reacted && result.liked !== liked) {
+      return {
+        ok: false,
+        error: 'You already reacted to this drawing.',
+        drawingId: room.drawingId,
+        liked: result.liked,
+        disliked: result.disliked,
+        reacted: true,
+        totalLikes: result.totalLikes,
+        totalDislikes: result.totalDislikes,
+      };
+    }
+
+    room.drawingLikeCount = result.totalLikes;
+    room.drawingDislikeCount = result.totalDislikes;
+    let likeMessage: ChatMessage | undefined;
+    if (result.changed) {
+      if (result.liked) {
+        drawer.score += 10;
+        drawer.roundScore += 10;
+        this.persistRoomMeta(room);
+        this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
+      }
+      const reactionText = result.liked ? 'liked' : 'disliked';
+      likeMessage = {
+        id: uuidv4(),
+        playerId: player.playerId,
+        nickname: player.nickname,
+        text: `${player.nickname} ${reactionText} the drawing`,
+        type: result.liked ? 'like' : 'dislike',
+        targetPlayerId: drawer.playerId,
+        createdAt: Date.now(),
+      };
+      if (result.liked) this.emitRoomEvent(room.roomId, 'drawing_liked', likeMessage);
+      this.emitRoomEvent(room.roomId, 'chat_message', likeMessage);
+      this.emitRoomEvent(room.roomId, 'emoji_reaction', {
+        id: uuidv4(),
+        playerId: player.playerId,
+        nickname: player.nickname,
+        emoji: result.liked ? '👍' : '👎',
       });
     }
 
-    if (drawer) {
-      drawer.score += 10;
-      drawer.roundScore += 10;
-      this.persistRoomMeta(room);
-    }
-    this.emitRoomEvent(room.roomId, 'drawing_liked', likeMessage);
-    this.emitRoomEvent(room.roomId, 'chat_message', likeMessage);
-    this.emitRoomEvent(room.roomId, 'emoji_reaction', {
-      id: uuidv4(),
-      playerId: player.playerId,
-      nickname: player.nickname,
-      emoji: '👍',
-    });
-    if (drawer) this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
-    return { ok: true, message: likeMessage };
+    const update = {
+      drawingId: room.drawingId,
+      roomId: room.roomId,
+      totalLikes: result.totalLikes,
+      userId: player.playerId,
+      liked: result.liked,
+      disliked: result.disliked,
+      reacted: result.reacted,
+      totalDislikes: result.totalDislikes,
+    };
+    this.emitRoomEvent(room.roomId, 'drawing:like_updated', update);
+    return {
+      ok: true,
+      ...(likeMessage ? { message: likeMessage } : {}),
+      drawingId: room.drawingId,
+      liked: result.liked,
+      disliked: result.disliked,
+      reacted: result.reacted,
+      totalLikes: result.totalLikes,
+      totalDislikes: result.totalDislikes,
+    };
   }
 
   sendReaction(socketId: string, emoji: string): boolean {
@@ -1515,12 +1610,6 @@ export class GameManager {
     if (!ctx) return false;
     const allowed = ['🔥', '👏', '😂', '😮', '❤️', '🎨', '🐟', '🥟', '👎'];
     if (!allowed.includes(emoji)) return false;
-
-    if (emoji === '👎') {
-      const { room, player } = ctx;
-      if (room.status !== 'drawing' || player.isSpectator || player.playerId === room.currentDrawerId || room.drawingLikes.has(player.playerId)) return false;
-      room.drawingLikes.add(player.playerId);
-    }
 
     this.emitRoomEvent(ctx.room.roomId, 'emoji_reaction', {
       id: uuidv4(),

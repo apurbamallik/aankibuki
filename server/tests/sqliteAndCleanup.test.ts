@@ -246,7 +246,7 @@ describe('Server WAL SQLite Storage & Post-Game Transient Player Cleanup', () =>
     const created = await emitAck<{ ok: boolean; room: PublicRoomSnapshot; playerId: string }>(
       p1,
       'create_room',
-      { nickname: 'HostOne', isPublic: false, settings: { rounds: 2, drawTime: 25 } },
+      { nickname: 'HostOne', isPublic: false, settings: { rounds: 2, drawTime: 90 } },
     );
     expect(created.ok).toBe(true);
     const roomCode = created.room.roomCode;
@@ -324,7 +324,7 @@ describe('Server WAL SQLite Storage & Post-Game Transient Player Cleanup', () =>
     const created = await emitAck<{ ok: boolean; room: PublicRoomSnapshot }>(p1, 'create_room', {
       nickname: 'TtlHost',
       isPublic: false,
-      settings: { rounds: 2, drawTime: 25 },
+      settings: { rounds: 2, drawTime: 90 },
     });
     const roomCode = created.room.roomCode;
     await emitAck(p2, 'join_room', { roomCode, nickname: 'TtlGuest' });

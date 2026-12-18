@@ -93,6 +93,14 @@ function MainApp() {
   } | null>(null);
   const [wordChoices, setWordChoices] = useState<WordChoice[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [drawingLikeState, setDrawingLikeState] = useState<{
+    drawingId: string;
+    totalLikes: number;
+    totalDislikes: number;
+    liked: boolean;
+    disliked: boolean;
+    reacted: boolean;
+  } | null>(null);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
   const [podiumData, setPodiumData] = useState<{
     podium: RoomPlayer[];
@@ -152,12 +160,14 @@ function MainApp() {
 
   const enterRoomSuccess = useCallback((snap: PublicRoomSnapshot, pid: string) => {
     leavingRoomRef.current = false;
+    roomRef.current = snap;
     setMyPlayerId(pid);
     safeLocalSet('aankibuki_player_id', pid);
     safeSessionSet('aankibuki_last_room', snap.roomCode);
     lastRoomCodeRef.current = snap.roomCode;
     window.history.replaceState({}, '', `/?room=${snap.roomCode}`);
     setRoom(snap);
+    setDrawingLikeState(null);
     setChatMessages([]);
     setPodiumData(null);
     setErrorBanner(null);
@@ -224,6 +234,7 @@ function MainApp() {
           },
           (res: { ok?: boolean; room?: PublicRoomSnapshot; playerId?: string }) => {
             if (res?.ok && res.room) {
+              roomRef.current = res.room;
               setRoom(res.room);
               if (res.playerId) setMyPlayerId(res.playerId);
               hydrateRoomChat(res.room.roomCode);
@@ -429,6 +440,60 @@ function MainApp() {
         : [...prev.slice(-149), msg]);
     };
 
+    const onDrawingLikeState = (payload: {
+      roomId: string;
+      drawingId: string | null;
+      userId: string;
+      liked: boolean;
+      disliked: boolean;
+      reacted: boolean;
+      totalLikes: number;
+      totalDislikes: number;
+    }) => {
+      if (payload.userId !== myPlayerIdRef.current) return;
+      if (roomRef.current && payload.roomId !== roomRef.current.roomId) return;
+      if (payload.drawingId) {
+        setDrawingLikeState({
+          drawingId: payload.drawingId,
+          totalLikes: payload.totalLikes,
+          totalDislikes: payload.totalDislikes,
+          liked: payload.liked,
+          disliked: payload.disliked,
+          reacted: payload.reacted,
+        });
+      }
+    };
+
+    const onDrawingLikeUpdated = (payload: {
+      drawingId: string;
+      roomId: string;
+      totalLikes: number;
+      totalDislikes: number;
+      userId: string;
+      liked: boolean;
+      disliked: boolean;
+      reacted: boolean;
+    }) => {
+      if (roomRef.current && payload.roomId !== roomRef.current.roomId) return;
+      setDrawingLikeState((previous) => ({
+        drawingId: payload.drawingId,
+        totalLikes: payload.totalLikes,
+        totalDislikes: payload.totalDislikes,
+        liked: payload.userId === myPlayerIdRef.current
+          ? payload.liked
+          : previous?.drawingId === payload.drawingId ? previous.liked : false,
+        disliked: payload.userId === myPlayerIdRef.current
+          ? payload.disliked
+          : previous?.drawingId === payload.drawingId ? previous.disliked : false,
+        reacted: payload.userId === myPlayerIdRef.current
+          ? payload.reacted
+          : previous?.drawingId === payload.drawingId ? previous.reacted : false,
+      }));
+      setRoom((previous) => previous?.roomId === payload.roomId && previous.drawingId === payload.drawingId
+        ? { ...previous, drawingLikeCount: payload.totalLikes, drawingDislikeCount: payload.totalDislikes }
+        : previous);
+    };
+
     const onReaction = (r: FloatingReaction) => {
       setFloatingReactions((prev) => [...prev.slice(-6), r]);
       setTimeout(() => {
@@ -441,7 +506,9 @@ function MainApp() {
       safeSessionRemove('aankibuki_last_room');
       lastRoomCodeRef.current = null;
       window.history.replaceState({}, '', '/');
+      roomRef.current = null;
       setRoom(null);
+      setDrawingLikeState(null);
       setSecretWord(null);
       setErrorBanner(payload.reason || 'You were removed from the room.');
     };
@@ -472,6 +539,8 @@ function MainApp() {
     socket.on('game_finished', onGameFinished);
     socket.on('chat_message', onChatMessage);
     socket.on('drawing_liked', onChatMessage);
+    socket.on('drawing:like_state', onDrawingLikeState);
+    socket.on('drawing:like_updated', onDrawingLikeUpdated);
     socket.on('emoji_reaction', onReaction);
     socket.on('kicked', onKicked);
     socket.on('error_event', onErrorEvent);
@@ -495,6 +564,8 @@ function MainApp() {
       socket.off('game_finished', onGameFinished);
       socket.off('chat_message', onChatMessage);
       socket.off('drawing_liked', onChatMessage);
+      socket.off('drawing:like_state', onDrawingLikeState);
+      socket.off('drawing:like_updated', onDrawingLikeUpdated);
       socket.off('emoji_reaction', onReaction);
       socket.off('kicked', onKicked);
       socket.off('error_event', onErrorEvent);
@@ -592,7 +663,9 @@ function MainApp() {
     safeSessionRemove('aankibuki_last_room');
     lastRoomCodeRef.current = null;
     window.history.replaceState({}, '', '/');
+    roomRef.current = null;
     setRoom(null);
+    setDrawingLikeState(null);
     setSecretWord(null);
     setWordChoices([]);
     setPodiumData(null);
@@ -666,7 +739,7 @@ function MainApp() {
               ok?: boolean;
               error?: string;
               room?: PublicRoomSnapshot;
-            }>('set_room_visibility', isPublic, 8000);
+            }>('set_room_visibility', isPublic, 60_000);
             if (!response.ok || !response.room) {
               throw new Error(response.error ?? 'Could not update room visibility. Please retry.');
             }
@@ -696,12 +769,13 @@ function MainApp() {
       chatMessages={chatMessages}
       floatingReactions={floatingReactions}
       podiumData={podiumData}
+      drawingLikeState={drawingLikeState}
       onSetVisibility={async (isPublic) => {
         const response = await emitWithAck<{
           ok?: boolean;
           error?: string;
           room?: PublicRoomSnapshot;
-        }>('set_room_visibility', isPublic, 8000);
+        }>('set_room_visibility', isPublic, 60_000);
         if (!response.ok || !response.room) {
           throw new Error(response.error ?? 'Could not update room visibility. Please retry.');
         }
@@ -724,7 +798,27 @@ function MainApp() {
           onResult(!error && response?.ok === true);
         });
       }}
-      onLikeDrawing={(onResult) => {
+      onLikeDrawing={(liked, onResult) => {
+        const drawingId = room.drawingId;
+        if (!drawingId) {
+          onResult(false, 'Drawing is not ready yet. Please retry.');
+          return;
+        }
+        const previousState = drawingLikeState?.drawingId === drawingId ? drawingLikeState : null;
+        const previousCount = previousState
+          ? previousState.totalLikes
+          : room.drawingLikeCount ?? 0;
+        const previousDislikeCount = previousState
+          ? previousState.totalDislikes
+          : room.drawingDislikeCount ?? 0;
+        setDrawingLikeState({
+          drawingId,
+          totalLikes: previousCount + (liked ? 1 : 0),
+          totalDislikes: previousDislikeCount + (liked ? 0 : 1),
+          liked,
+          disliked: !liked,
+          reacted: true,
+        });
         const likeDetails = {
           roomId: room.roomId,
           roomCode: room.roomCode,
@@ -732,34 +826,43 @@ function MainApp() {
           drawerPlayerId: room.currentDrawerId,
           round: room.currentRound,
           turnIndex: room.turnIndex,
+          drawingId,
+          liked,
         };
-        const finish = (response?: { ok?: boolean; error?: string; message?: ChatMessage }) => {
-          if (response?.message) {
-            localSqlite.enqueueChat(room.roomCode, response.message);
-            setChatMessages((prev) => prev.some((message) => message.id === response.message!.id)
-              ? prev
-              : [...prev.slice(-149), response.message!]);
-          }
-          onResult(response?.ok === true, response?.error);
-        };
-        // Send authoritative room/turn/player context so the multiplayer
-        // server can validate and persist this rating for the active drawer.
         socket.timeout(12000).emit('like_drawing', likeDetails,
-          (error: Error | null, response: { ok?: boolean; error?: string; message?: ChatMessage } | undefined) => {
-            if (!error && response?.ok) {
-              finish(response);
+          (error: Error | null, response: { ok?: boolean; error?: string; message?: ChatMessage; liked?: boolean; disliked?: boolean; reacted?: boolean; totalLikes?: number; totalDislikes?: number; drawingId?: string } | undefined) => {
+            if (error || !response?.ok) {
+              if (response?.reacted) {
+                setDrawingLikeState({
+                  drawingId,
+                  totalLikes: response.totalLikes ?? previousCount,
+                  totalDislikes: response.totalDislikes ?? previousDislikeCount,
+                  liked: Boolean(response.liked),
+                  disliked: Boolean(response.disliked),
+                  reacted: true,
+                });
+              } else {
+                setDrawingLikeState(previousState);
+              }
+              onResult(false, response?.error ?? 'Like could not be saved. Tap to retry.');
               return;
             }
-            socket.timeout(12000).emit('send_reaction', { ...likeDetails, emoji: '👍' },
-              (retryError: Error | null, retryResponse: { ok?: boolean; error?: string; message?: ChatMessage } | undefined) => {
-                finish(retryError ? undefined : retryResponse);
-              });
+            setDrawingLikeState({
+              drawingId: response.drawingId ?? drawingId,
+              totalLikes: response.totalLikes ?? previousCount + (liked ? 1 : 0),
+              totalDislikes: response.totalDislikes ?? previousDislikeCount + (liked ? 0 : 1),
+              liked: response.liked ?? liked,
+              disliked: response.disliked ?? !liked,
+              reacted: response.reacted ?? true,
+            });
+            if (response.message) {
+              localSqlite.enqueueChat(room.roomCode, response.message);
+              setChatMessages((prev) => prev.some((message) => message.id === response.message!.id)
+                ? prev
+                : [...prev.slice(-149), response.message!]);
+            }
+            onResult(true);
           });
-      }}
-      onSendReaction={(emoji, onResult) => {
-        socket.timeout(5000).emit('send_reaction', { emoji }, (error: Error | null, response: { ok?: boolean } | undefined) => {
-          onResult(!error && response?.ok === true);
-        });
       }}
       onPlayAgain={() => socket.emit('play_again')}
       onLeaveRoom={handleLeaveRoom}

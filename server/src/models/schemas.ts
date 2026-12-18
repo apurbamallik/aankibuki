@@ -51,6 +51,9 @@ const RoomSchema = new Schema(
 const DrawingLikeSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    drawingId: { type: String, required: true },
+    userId: { type: String, required: true },
+    liked: { type: Boolean, required: true },
     roomId: { type: String, required: true, index: true },
     roomCode: { type: String, required: true, index: true },
     round: { type: Number, required: true },
@@ -63,6 +66,14 @@ const DrawingLikeSchema = new Schema(
     createdAt: { type: Date, required: true, index: true },
   },
   { timestamps: false, collection: 'DrawingLikes' },
+);
+DrawingLikeSchema.index(
+  { drawingId: 1, userId: 1 },
+  {
+    unique: true,
+    name: 'uniq_drawing_like_user',
+    partialFilterExpression: { drawingId: { $type: 'string' }, userId: { $type: 'string' } },
+  },
 );
 
 const WordSchema = new Schema(

@@ -21,6 +21,7 @@ import { env } from '../config/env.js';
 import { buildCuratedWordDatabase } from '../data/seedCatalog.js';
 import {
   AdminUserModel,
+  DrawingLikeModel,
   DiscoveryLogModel,
   GameHistoryModel,
   PlayerModel,
@@ -54,6 +55,26 @@ export interface ErrorLogEntry {
   timestamp: string;
   scope: string;
   message: string;
+}
+
+export interface DrawingLikeInput {
+  drawingId: string;
+  roomId: string;
+  roomCode: string;
+  round: number;
+  turnIndex: number;
+  drawerPlayerId: string;
+  playerId: string;
+  nickname: string;
+}
+
+export interface DrawingLikeSummary {
+  liked: boolean;
+  disliked: boolean;
+  reacted: boolean;
+  totalLikes: number;
+  totalDislikes: number;
+  changed: boolean;
 }
 
 interface LegacySnapshot {
@@ -110,6 +131,7 @@ export class DataStore {
   private discoveryLogs: DiscoveryRunLog[] = [];
   private discoveryCursors: Record<string, string> = {};
   private errorLogs: ErrorLogEntry[] = [];
+  private volatileDrawingLikes = new Map<string, Map<string, DrawingLikeInput & { createdAt: string; liked: boolean }>>();
 
   private engineConfig: WordEngineAdminConfig = {
     noRepeatWithinRoom: true,
@@ -145,6 +167,7 @@ export class DataStore {
     this.discoveryLogs = [];
     this.discoveryCursors = {};
     this.errorLogs = [];
+    this.volatileDrawingLikes.clear();
     this.invalidateWordCaches();
 
     if (options?.localFilePath) {
@@ -174,6 +197,7 @@ export class DataStore {
 
     const { mongo } = await connectDatabases(options?.skipMongo ?? false);
     if (mongo) {
+      await DrawingLikeModel.createIndexes();
       await this.loadFromMongo();
       this.purgeUnverifiedOnlineWords();
     } else if (!this.skipDiskPersist) {
@@ -205,6 +229,129 @@ export class DataStore {
 
   getSqlitePath(): string | null {
     return this.sqliteDb ? this.sqlitePath : null;
+  }
+
+  async setDrawingReaction(input: DrawingLikeInput, liked: boolean): Promise<DrawingLikeSummary> {
+    const filter = { drawingId: input.drawingId, userId: input.playerId };
+    if (isMongoReady()) {
+      let changed = false;
+      try {
+        const result = await DrawingLikeModel.updateOne(filter, {
+          $setOnInsert: {
+            id: uuidv4(),
+            ...input,
+            userId: input.playerId,
+            liked,
+            createdAt: new Date(),
+          },
+        }, { upsert: true });
+        changed = result.upsertedCount > 0;
+      } catch (error) {
+        if ((error as { code?: number })?.code !== 11000) throw error;
+        // A concurrent request inserted the unique drawing/user pair first.
+      }
+      const [totalLikes, totalDislikes, existing] = await Promise.all([
+        DrawingLikeModel.countDocuments({ drawingId: input.drawingId, liked: true }),
+        DrawingLikeModel.countDocuments({ drawingId: input.drawingId, liked: false }),
+        DrawingLikeModel.findOne(filter).select('liked').lean(),
+      ]);
+      const reacted = Boolean(existing);
+      const stateLiked = reacted && Boolean((existing as { liked?: boolean }).liked);
+      return { liked: stateLiked, disliked: reacted && !stateLiked, reacted, totalLikes, totalDislikes, changed };
+    }
+
+    if (this.sqliteDb) {
+      const db = this.sqliteDb;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const existing = db.prepare('SELECT liked FROM drawing_likes WHERE drawing_id = ? AND player_id = ?')
+          .get(input.drawingId, input.playerId);
+        let changed = false;
+        if (liked && !existing) {
+          db.prepare(`INSERT OR IGNORE INTO drawing_likes (
+            id, drawing_id, player_id, room_id, room_code, round, turn_index,
+            drawer_player_id, nickname, created_at, liked
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .run(uuidv4(), input.drawingId, input.playerId, input.roomId, input.roomCode,
+              input.round, input.turnIndex, input.drawerPlayerId, input.nickname, new Date().toISOString(), 1);
+          changed = true;
+        } else if (!liked && !existing) {
+          db.prepare(`INSERT OR IGNORE INTO drawing_likes (
+            id, drawing_id, player_id, room_id, room_code, round, turn_index,
+            drawer_player_id, nickname, created_at, liked
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .run(uuidv4(), input.drawingId, input.playerId, input.roomId, input.roomCode,
+              input.round, input.turnIndex, input.drawerPlayerId, input.nickname, new Date().toISOString(), 0);
+          changed = true;
+        }
+        const totalLikes = Number(db.prepare('SELECT COUNT(*) AS count FROM drawing_likes WHERE drawing_id = ? AND liked = 1')
+          .get(input.drawingId)?.count ?? 0);
+        const totalDislikes = Number(db.prepare('SELECT COUNT(*) AS count FROM drawing_likes WHERE drawing_id = ? AND liked = 0')
+          .get(input.drawingId)?.count ?? 0);
+        const current = db.prepare('SELECT liked FROM drawing_likes WHERE drawing_id = ? AND player_id = ?')
+          .get(input.drawingId, input.playerId);
+        db.exec('COMMIT');
+        const reacted = Boolean(current);
+        const stateLiked = reacted && Boolean((current as { liked?: number }).liked);
+        return { liked: stateLiked, disliked: reacted && !stateLiked, reacted, totalLikes, totalDislikes, changed };
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+
+    let drawingLikes = this.volatileDrawingLikes.get(input.drawingId);
+    if (!drawingLikes) {
+      drawingLikes = new Map();
+      this.volatileDrawingLikes.set(input.drawingId, drawingLikes);
+    }
+    const existed = drawingLikes.get(input.playerId);
+    if (!existed) drawingLikes.set(input.playerId, { ...input, createdAt: new Date().toISOString(), liked });
+    const reactions = [...drawingLikes.values()];
+    return {
+      liked: existed?.liked ?? liked,
+      disliked: existed ? !existed.liked : !liked,
+      reacted: true,
+      totalLikes: reactions.filter((reaction) => reaction.liked).length,
+      totalDislikes: reactions.filter((reaction) => !reaction.liked).length,
+      changed: !existed,
+    };
+  }
+
+  async getDrawingLikeSummary(drawingId: string, playerId: string): Promise<DrawingLikeSummary> {
+    if (isMongoReady()) {
+      const filter = { drawingId, userId: playerId };
+      const [totalLikes, totalDislikes, existing] = await Promise.all([
+        DrawingLikeModel.countDocuments({ drawingId, liked: true }),
+        DrawingLikeModel.countDocuments({ drawingId, liked: false }),
+        DrawingLikeModel.findOne(filter).select('liked').lean(),
+      ]);
+      const reacted = Boolean(existing);
+      const liked = reacted && Boolean((existing as { liked?: boolean }).liked);
+      return { liked, disliked: reacted && !liked, reacted, totalLikes, totalDislikes, changed: false };
+    }
+    if (this.sqliteDb) {
+      const totalLikes = Number(this.sqliteDb.prepare('SELECT COUNT(*) AS count FROM drawing_likes WHERE drawing_id = ? AND liked = 1')
+        .get(drawingId)?.count ?? 0);
+      const totalDislikes = Number(this.sqliteDb.prepare('SELECT COUNT(*) AS count FROM drawing_likes WHERE drawing_id = ? AND liked = 0')
+        .get(drawingId)?.count ?? 0);
+      const existing = this.sqliteDb.prepare('SELECT liked FROM drawing_likes WHERE drawing_id = ? AND player_id = ?')
+        .get(drawingId, playerId);
+      const reacted = Boolean(existing);
+      const liked = reacted && Boolean((existing as { liked?: number }).liked);
+      return { liked, disliked: reacted && !liked, reacted, totalLikes, totalDislikes, changed: false };
+    }
+    const drawingLikes = this.volatileDrawingLikes.get(drawingId);
+    const existing = drawingLikes?.get(playerId);
+    const reactions = [...(drawingLikes?.values() ?? [])];
+    return {
+      liked: existing?.liked ?? false,
+      disliked: existing ? !existing.liked : false,
+      reacted: Boolean(existing),
+      totalLikes: reactions.filter((reaction) => reaction.liked).length,
+      totalDislikes: reactions.filter((reaction) => !reaction.liked).length,
+      changed: false,
+    };
   }
 
   purgeUnverifiedOnlineWords(): number {
@@ -335,7 +482,26 @@ export class DataStore {
         k TEXT PRIMARY KEY,
         v_json TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS drawing_likes (
+        id TEXT NOT NULL UNIQUE,
+        drawing_id TEXT NOT NULL,
+        player_id TEXT NOT NULL,
+        room_id TEXT NOT NULL,
+        room_code TEXT NOT NULL,
+        round INTEGER NOT NULL,
+        turn_index INTEGER NOT NULL,
+        drawer_player_id TEXT NOT NULL,
+        nickname TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        liked INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (drawing_id, player_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_drawing_likes_room ON drawing_likes(room_id, round, turn_index);
     `);
+    const drawingLikeColumns = db.prepare('PRAGMA table_info(drawing_likes)').all() as Array<{ name?: string }>;
+    if (!drawingLikeColumns.some((column) => column.name === 'liked')) {
+      db.exec('ALTER TABLE drawing_likes ADD COLUMN liked INTEGER NOT NULL DEFAULT 1');
+    }
     this.sqliteDb = db;
     this.sqliteStmts = {
       upsertWord: db.prepare(`

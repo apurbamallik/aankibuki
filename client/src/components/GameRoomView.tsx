@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Crown, Globe, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
+import { Check, Crown, Globe, Heart, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
 import type { ChatMessage, PublicRoomSnapshot, RoomPlayer, StrokeCommand, WordChoice } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
 import { AlponaStrip } from './Alpona';
@@ -27,13 +27,16 @@ function MessageBubble({
   myPlayerId: string;
 }) {
   const isLike = message.type === 'like';
+  const isDislike = message.type === 'dislike';
   const isCorrect = message.type === 'correct';
   const isClose = message.type === 'guess_close';
   const text = isLike
     ? message.targetPlayerId === myPlayerId ? 'liked your drawing' : 'liked the drawing'
-    : message.text.startsWith(`${message.nickname} `) && isCorrect
-      ? message.text.slice(message.nickname.length + 1)
-      : message.text;
+    : isDislike
+      ? message.targetPlayerId === myPlayerId ? 'disliked your drawing' : 'disliked the drawing'
+      : message.text.startsWith(`${message.nickname} `) && isCorrect
+        ? message.text.slice(message.nickname.length + 1)
+        : message.text;
   return (
     <div className="flex w-full min-w-0 items-end gap-1.5">
       <div className="relative shrink-0">
@@ -41,10 +44,12 @@ function MessageBubble({
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface2 text-xs font-bold text-muted">{message.nickname.charAt(0).toUpperCase()}</span>
         )}
         {isLike && <span className="absolute -bottom-1 -right-1 rounded-full bg-patra p-0.5 text-white"><ThumbsUp className="h-3 w-3" /></span>}
+        {isDislike && <span className="absolute -bottom-1 -right-1 rounded-full bg-alta p-0.5 text-white"><ThumbsDown className="h-3 w-3" /></span>}
         {isCorrect && <span className="absolute -bottom-1 -right-1 rounded-full bg-patra p-0.5 text-white"><Check className="h-3 w-3" /></span>}
       </div>
       <div className={`min-w-0 rounded-2xl rounded-bl-sm px-2.5 py-1.5 text-xs leading-snug shadow-sm ${
         isLike || isCorrect ? 'bg-[#DDF5E5] text-[#205B39] dark:bg-[#244C39] dark:text-[#C4F3D3]'
+          : isDislike ? 'bg-[#FCE3E3] text-[#7B2929] dark:bg-[#522D34] dark:text-[#FFD4D4]'
           : isClose ? 'bg-[#FFF0BD] text-[#795014] dark:bg-[#514323] dark:text-[#FFE4A1]'
             : 'bg-surface2 text-ink'
       }`}>
@@ -62,6 +67,7 @@ interface GameRoomViewProps {
   wordChoices: WordChoice[];
   chatMessages: ChatMessage[];
   floatingReactions: FloatingReaction[];
+  drawingLikeState: { drawingId: string; totalLikes: number; totalDislikes: number; liked: boolean; disliked: boolean; reacted: boolean } | null;
   podiumData: { podium: RoomPlayer[]; standings: RoomPlayer[]; winner: RoomPlayer | null } | null;
   onSetVisibility: (isPublic: boolean) => Promise<void>;
   onSelectWord: (wordId: string) => void;
@@ -69,8 +75,7 @@ interface GameRoomViewProps {
   onUndoStroke: () => void;
   onClearCanvas: () => void;
   onSendGuessOrChat: (text: string, onResult: (ok: boolean) => void) => void;
-  onLikeDrawing: (onResult: (ok: boolean, error?: string) => void) => void;
-  onSendReaction: (emoji: string, onResult: (ok: boolean) => void) => void;
+  onLikeDrawing: (liked: boolean, onResult: (ok: boolean, error?: string) => void) => void;
   onPlayAgain: () => void;
   onLeaveRoom: () => void;
 }
@@ -154,6 +159,7 @@ export function GameRoomView({
   wordChoices,
   chatMessages,
   floatingReactions,
+  drawingLikeState,
   podiumData,
   onSetVisibility,
   onSelectWord,
@@ -162,7 +168,6 @@ export function GameRoomView({
   onClearCanvas,
   onSendGuessOrChat,
   onLikeDrawing,
-  onSendReaction,
   onPlayAgain,
   onLeaveRoom,
 }: GameRoomViewProps) {
@@ -173,7 +178,6 @@ export function GameRoomView({
   const [input, setInput] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [sendError, setSendError] = useState('');
-  const [ratedTurn, setRatedTurn] = useState('');
   const [reactionPending, setReactionPending] = useState(false);
   const [reactionError, setReactionError] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
@@ -190,18 +194,15 @@ export function GameRoomView({
   const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
   const ranked = [...room.players].sort((a, b) => b.score - a.score);
   const urgent = (room.status === 'drawing' || room.status === 'picking') && room.timeLeft <= 5 && room.timeLeft > 0;
-  const turnKey = `${room.currentRound}:${room.turnIndex}:${room.currentDrawerId}`;
-  const rateDrawing = (emoji: string) => {
-    if (ratedTurn === turnKey || reactionPending) return;
+  const setDrawingLike = (liked: boolean) => {
+    if (reactionPending) return;
     setReactionPending(true);
     setReactionError('');
     const finishRating = (ok: boolean, error?: string) => {
       setReactionPending(false);
-      if (ok) setRatedTurn(turnKey);
-      else setReactionError(error || 'Like could not be sent. Tap to retry.');
+      if (!ok) setReactionError(error || 'Like could not be saved. Tap to retry.');
     };
-    if (emoji === '👍') onLikeDrawing(finishRating);
-    else onSendReaction(emoji, finishRating);
+    onLikeDrawing(liked, finishRating);
   };
 
   const toggleVisibility = async () => {
@@ -585,27 +586,36 @@ export function GameRoomView({
     </form>
   );
 
-  const canvasThumbsSlot = !isDrawer && !me?.isSpectator && ratedTurn !== turnKey && room.status === 'drawing' ? (
+  const currentDrawingReacted = Boolean(drawingLikeState && drawingLikeState.drawingId === room.drawingId && drawingLikeState.reacted);
+  const currentDrawingLikeCount = drawingLikeState && drawingLikeState.drawingId === room.drawingId
+    ? drawingLikeState.totalLikes
+    : room.drawingLikeCount ?? 0;
+  const currentDrawingDislikeCount = drawingLikeState && drawingLikeState.drawingId === room.drawingId
+    ? drawingLikeState.totalDislikes
+    : room.drawingDislikeCount ?? 0;
+  const canvasThumbsSlot = !isDrawer && !me?.isSpectator && !currentDrawingReacted && room.status === 'drawing' ? (
     <>
       <button
         type="button"
-        onClick={() => rateDrawing('👍')}
-        disabled={ratedTurn === turnKey || me?.isSpectator || reactionPending}
-        title="Like drawing (+10 points for the drawer)"
-        aria-label="Thumbs up drawing"
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-patra/40 bg-patra/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
+        onClick={() => setDrawingLike(true)}
+        disabled={!room.drawingId || reactionPending}
+        title="Like this drawing (+10 points for the drawer)"
+        aria-label={`Like drawing, ${currentDrawingLikeCount} likes`}
+        className="flex h-8 min-w-14 items-center justify-center gap-1 rounded-full border border-patra/40 bg-patra/90 px-2 text-white shadow-sm transition hover:scale-105 active:scale-95 disabled:opacity-60"
       >
-        <ThumbsUp className="h-4 w-4" />
+        <Heart className="h-4 w-4" />
+        <span className="min-w-3 text-xs font-extrabold tabular-nums">{currentDrawingLikeCount}</span>
       </button>
       <button
         type="button"
-        onClick={() => rateDrawing('👎')}
-        disabled={ratedTurn === turnKey || me?.isSpectator || reactionPending}
-        title="Dislike drawing"
-        aria-label="Thumbs down drawing"
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-alta/40 bg-alta/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
+        onClick={() => setDrawingLike(false)}
+        disabled={!room.drawingId || reactionPending}
+        title="Dislike this drawing"
+        aria-label={`Dislike drawing, ${currentDrawingDislikeCount} dislikes`}
+        className="flex h-8 min-w-14 items-center justify-center gap-1 rounded-full border border-alta/40 bg-alta/90 px-2 text-white shadow-sm transition hover:scale-105 active:scale-95 disabled:opacity-60"
       >
         <ThumbsDown className="h-4 w-4" />
+        <span className="min-w-3 text-xs font-extrabold tabular-nums">{currentDrawingDislikeCount}</span>
       </button>
       {reactionError && <span role="status" className="max-w-36 rounded-lg bg-white/95 px-2 py-1 text-[10px] font-bold text-red-700 shadow">{reactionError}</span>}
     </>
@@ -614,7 +624,7 @@ export function GameRoomView({
   const boardMessages = showBoardMessages && room.status === 'drawing' && !mobileTyping
     ? chatMessages.filter((m) => m.type !== 'system').slice(-2).map((m) => (
       <span key={m.id} className="max-w-full truncate rounded-full bg-[#e8e8e8]/95 px-2.5 py-1 text-[11px] font-semibold text-[#333] shadow-sm">
-        {m.type === 'like' ? '👍 ' : ''}{m.playerId === myPlayerId ? 'You' : m.nickname}: {m.text}
+        {m.type === 'like' ? '👍 ' : m.type === 'dislike' ? '👎 ' : ''}{m.playerId === myPlayerId ? 'You' : m.nickname}: {m.text}
       </span>
     )) : null;
 

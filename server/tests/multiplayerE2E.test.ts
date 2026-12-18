@@ -87,13 +87,13 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
         settings: {
           maxPlayers: 2,
           rounds: 3,
-          drawTime: 30,
+          drawTime: 90,
           customWords: ['Fuchka', 'Kacchi Biryani', 'Jhalmuri'],
           useCustomWordsOnly: true,
         },
       },
     );
-    expect(createRes.ok).toBe(true);
+    expect(createRes.ok, JSON.stringify(createRes)).toBe(true);
     const roomCode = createRes.room.roomCode;
     const hostPid = createRes.playerId;
 
@@ -149,6 +149,53 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     expect(JSON.stringify(p2Snapshot)).not.toContain(chosenWord.word);
     expect(p2Snapshot.wordHint).toContain('_');
 
+    const likeUpdatedPromise = waitForEvent<{
+      drawingId: string;
+      roomId: string;
+      totalLikes: number;
+      userId: string;
+      liked: boolean;
+    }>(host, 'drawing:like_updated');
+    const likePayload = {
+      roomId: p2Snapshot.roomId,
+      roomCode,
+      playerId: join2.playerId,
+      drawerPlayerId: hostPid,
+      round: p2Snapshot.currentRound,
+      turnIndex: p2Snapshot.turnIndex,
+      drawingId: p2Snapshot.drawingId,
+      liked: true,
+    };
+    const likeAck = await emitAck<{
+      ok: boolean;
+      liked?: boolean;
+      totalLikes?: number;
+      drawingId?: string;
+    }>(p2, 'like_drawing', likePayload);
+    expect(likeAck).toMatchObject({ ok: true, liked: true, totalLikes: 1, drawingId: p2Snapshot.drawingId });
+    expect(await likeUpdatedPromise).toMatchObject({ totalLikes: 1, userId: join2.playerId, liked: true });
+
+    const duplicateLike = await emitAck<{ ok: boolean; liked?: boolean; totalLikes?: number }>(p2, 'like_drawing', likePayload);
+    expect(duplicateLike).toMatchObject({ ok: true, liked: true, totalLikes: 1 });
+    const secondReaction = await emitAck<{ ok: boolean; error?: string; liked?: boolean; totalLikes?: number }>(p2, 'like_drawing', {
+      ...likePayload,
+      liked: false,
+    });
+    expect(secondReaction).toMatchObject({ ok: false, liked: true, totalLikes: 1 });
+    const likeAgain = await emitAck<{ ok: boolean; liked?: boolean; totalLikes?: number }>(p2, 'like_drawing', likePayload);
+    expect(likeAgain).toMatchObject({ ok: true, liked: true, totalLikes: 1 });
+
+    const ownLike = await emitAck<{ ok: boolean; error?: string }>(host, 'like_drawing', {
+      ...likePayload,
+      playerId: hostPid,
+    });
+    expect(ownLike.ok).toBe(false);
+    const crossRoomLike = await emitAck<{ ok: boolean; error?: string }>(p2, 'like_drawing', {
+      ...likePayload,
+      roomId: 'another-room',
+    });
+    expect(crossRoomLike.ok).toBe(false);
+
     // 6. Drawing enforcement & sync
     const p2DrawPromise = waitForEvent<{ action: string; stroke: { id: string } }>(
       p2,
@@ -190,6 +237,12 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     p2.disconnect();
     await new Promise((r) => setTimeout(r, 80));
     const p2Reconnect = await connectClient();
+    const restoredLikeStatePromise = waitForEvent<{
+      drawingId: string;
+      userId: string;
+      liked: boolean;
+      totalLikes: number;
+    }>(p2Reconnect, 'drawing:like_state');
     const reconRes = await emitAck<{
       ok: boolean;
       reconnected: boolean;
@@ -203,6 +256,12 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     expect(reconRes.reconnected).toBe(true);
     expect(reconRes.room.canvasHistory.length).toBe(1);
     expect(JSON.stringify(reconRes.room)).not.toContain(chosenWord.word);
+    expect(await restoredLikeStatePromise).toMatchObject({
+      drawingId: p2Snapshot.drawingId,
+      userId: join2.playerId,
+      liked: true,
+      totalLikes: 1,
+    });
 
     // 8. Spam check on repeated identical messages
     const m1 = await emitAck<{ ok: boolean }>(p2Reconnect, 'submit_guess', { text: 'wrongguess' });
@@ -244,8 +303,40 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     const snap = bundle.gameManager.getRoomByCode(roomCode);
     const hostPlayer = snap?.players.find((p) => p.playerId === hostPid);
     const guesserPlayer = snap?.players.find((p) => p.playerId === join2.playerId);
-    expect(hostPlayer?.score).toBe(25);
-    expect(guesserPlayer?.score).toBe(100);
+    expect(hostPlayer?.score).toBe(35);
+    expect(guesserPlayer?.score).toBe(124);
+
+    const playerTwoTurn = nextTurnChoices.choices[0]!;
+    const playerTwoDrawingPromise = waitForEvent<PublicRoomSnapshot>(host, 'round_started');
+    expect((await emitAck<{ ok: boolean }>(p2Reconnect, 'select_word', { wordId: playerTwoTurn.wordId })).ok).toBe(true);
+    const playerTwoDrawing = await playerTwoDrawingPromise;
+    const dislikeBroadcast = new Promise<{ type: string; text: string; targetPlayerId?: string }>((resolve) => {
+      const onMessage = (message: { type: string; text: string; targetPlayerId?: string }) => {
+        if (message.type !== 'dislike') return;
+        host.off('chat_message', onMessage);
+        resolve(message);
+      };
+      host.on('chat_message', onMessage);
+    });
+    const dislikeAck = await emitAck<{
+      ok: boolean;
+      liked?: boolean;
+      disliked?: boolean;
+      totalDislikes?: number;
+      message?: { type: string; text: string; targetPlayerId?: string };
+    }>(host, 'like_drawing', {
+      roomId: playerTwoDrawing.roomId,
+      roomCode,
+      playerId: hostPid,
+      drawerPlayerId: join2.playerId,
+      round: playerTwoDrawing.currentRound,
+      turnIndex: playerTwoDrawing.turnIndex,
+      drawingId: playerTwoDrawing.drawingId,
+      liked: false,
+    });
+    expect(dislikeAck).toMatchObject({ ok: true, liked: false, disliked: true, totalDislikes: 1 });
+    expect(dislikeAck.message).toMatchObject({ type: 'dislike', targetPlayerId: join2.playerId });
+    expect(await dislikeBroadcast).toMatchObject({ type: 'dislike', targetPlayerId: join2.playerId });
   });
 
   it('matches public players automatically via play_public matchmaking', async () => {
@@ -280,7 +371,7 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     const createRes = await emitAck<{ ok: boolean; room: PublicRoomSnapshot; playerId: string }>(
       host,
       'create_room',
-      { nickname: 'Uttam', isPublic: false, settings: { drawTime: 30, rounds: 3 } },
+      { nickname: 'Uttam', isPublic: false, settings: { drawTime: 90, rounds: 3 } },
     );
     const roomCode = createRes.room.roomCode;
     const j2 = await emitAck<{ ok: boolean; playerId: string }>(p2, 'join_room', {
@@ -320,7 +411,7 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     const createRes = await emitAck<{ ok: boolean; room: PublicRoomSnapshot; playerId: string }>(
       host,
       'create_room',
-      { nickname: 'Rohan', isPublic: false, settings: { drawTime: 60, rounds: 3 } },
+      { nickname: 'Rohan', isPublic: false, settings: { drawTime: 90, rounds: 3 } },
     );
     expect(createRes.ok).toBe(true);
     const roomCode = createRes.room.roomCode;
@@ -452,7 +543,7 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     const hiddenRoom = await emitAck<{ ok: boolean; room: PublicRoomSnapshot }>(host, 'create_room', {
       nickname: 'HiddenHost',
       isPublic: false,
-      settings: { drawTime: 25, rounds: 2, gameMode: 'hidden', hintCount: 5 },
+      settings: { drawTime: 90, rounds: 2, gameMode: 'hidden', hintCount: 5 },
     });
     expect(hiddenRoom.ok).toBe(true);
     await emitAck(p2, 'join_room', { roomCode: hiddenRoom.room.roomCode, nickname: 'BlindGuesser' });
@@ -478,7 +569,7 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
       nickname: 'HintHost',
       isPublic: false,
       settings: {
-        drawTime: 20,
+        drawTime: 90,
         rounds: 2,
         gameMode: 'normal',
         hintCount: 5,
@@ -539,7 +630,7 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
         customWords: ['Rosogolla'],
         useCustomWordsOnly: true,
         rounds: 2,
-        drawTime: 40,
+        drawTime: 90,
       },
     });
     const roomCode = created.room.roomCode;

@@ -478,6 +478,8 @@
 
 body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .scroll-thin::-webkit-scrollbar { width: 5px; }
+@keyframes like-heart-pop { 0% { transform: scale(.7); } 62% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.animate-like-heart { animation: like-heart-pop 260ms ease-out; }
 
 .ribbon {
   position: relative;

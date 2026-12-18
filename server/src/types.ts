@@ -140,7 +140,7 @@ export interface ChatMessage {
   playerId: string;
   nickname: string;
   text: string;
-  type: 'chat' | 'guess_close' | 'correct' | 'system' | 'like';
+  type: 'chat' | 'guess_close' | 'correct' | 'system' | 'like' | 'dislike';
   targetPlayerId?: string;
   createdAt: number;
 }
@@ -163,6 +163,9 @@ export interface PublicRoomSnapshot {
   usedWordCount: number;
   canvasHistory: StrokeCommand[];
   lastRevealedWord: string | null;
+  drawingId?: string | null;
+  drawingLikeCount?: number;
+  drawingDislikeCount?: number;
 }
 
 export interface WordUsageHistoryRecord {
