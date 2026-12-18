@@ -31,6 +31,26 @@ function maybeOfferRareLongWord(
   return output;
 }
 
+function mixedHardQuota(count: number): number {
+  if (count <= 0) return 0;
+  if (count === 1) return Math.random() < 0.25 ? 1 : 0;
+  return Math.max(1, Math.floor(count * 0.25));
+}
+
+function sampleMixedDifficultyWords(pool: WordEntry[], count: number): WordEntry[] {
+  const hard = fisherYatesSample(pool.filter((word) => word.difficulty === 'hard'), mixedHardQuota(count));
+  const medium = fisherYatesSample(pool.filter((word) => word.difficulty === 'medium'), count - hard.length);
+  const selected = [...hard, ...medium];
+  if (selected.length < count) {
+    const used = new Set(selected.map((word) => word.canonicalKey));
+    selected.push(...fisherYatesSample(
+      pool.filter((word) => !used.has(word.canonicalKey)),
+      count - selected.length,
+    ));
+  }
+  return fisherYatesSample(selected, selected.length);
+}
+
 export interface WordSelectionOutput {
   choices: WordEntry[];
   exhaustedFallbackUsed: boolean;
@@ -113,11 +133,12 @@ export class WordSelector {
       if (input.settings.region === 'Both') return true;
       return word.region === 'Both' || word.region === input.settings.region;
     };
-    const matchesDifficulty = (word: WordEntry): boolean => {
-      if (input.settings.difficulty === 'mixed') return true;
-      const effectiveDifficulty = isLongWord(word) ? 'hard' : word.difficulty;
-      return effectiveDifficulty === input.settings.difficulty;
-    };
+    const effectiveDifficulty = (word: WordEntry): 'easy' | 'medium' | 'hard' =>
+      isLongWord(word) ? 'hard' : word.difficulty;
+    const matchesDifficulty = (word: WordEntry): boolean =>
+      input.settings.difficulty === 'mixed'
+        ? effectiveDifficulty(word) === 'medium' || effectiveDifficulty(word) === 'hard'
+        : effectiveDifficulty(word) === input.settings.difficulty;
     const isNormalPoolWord = (word: WordEntry): boolean =>
       isLongWord(word) ? input.settings.difficulty === 'hard' : matchesDifficulty(word);
     const longWordPool = [...customPool, ...baseCategoryPool]
@@ -128,7 +149,9 @@ export class WordSelector {
       const normalCustom = customPool.filter(
         isNormalPoolWord,
       );
-      const choices = fisherYatesSample(normalCustom, input.count);
+      const choices = input.settings.difficulty === 'mixed'
+        ? sampleMixedDifficultyWords(normalCustom, input.count)
+        : fisherYatesSample(normalCustom, input.count);
       return {
         choices: maybeOfferRareLongWord(
           choices,
@@ -141,9 +164,7 @@ export class WordSelector {
 
     // Always exclude words already used inside this room
     const unusedInRoomCategoryPool = baseCategoryPool.filter(
-      (word) =>
-        (input.settings.difficulty === 'hard' || !isLongWord(word)) &&
-        isUnusedInRoom(word),
+      (word) => isNormalPoolWord(word) && isUnusedInRoom(word),
     );
 
     // Stage 1: strict categories + difficulty + region
@@ -156,9 +177,9 @@ export class WordSelector {
       if (pool.length > 0 && unusedInRoomCategoryPool.length > 0) exhaustedFallbackUsed = true;
     }
 
-    // Stage 3: relax difficulty within selected categories
+    // Stage 3: keep the chosen difficulty pool when categories are exhausted.
     if (pool.length < input.count) {
-      pool = unusedInRoomCategoryPool;
+      pool = unusedInRoomCategoryPool.filter(matchesDifficulty);
       if (pool.length > 0) exhaustedFallbackUsed = true;
     }
 
@@ -231,32 +252,55 @@ export class WordSelector {
       tier4RecentlySeenByPlayers,
     ];
 
-    const selected: WordEntry[] = [];
-    const selectedKeys = new Set<string>();
+    const takeFromTiers = (tiers: WordEntry[][], count: number, excludedKeys = new Set<string>()): WordEntry[] => {
+      const selection: WordEntry[] = [];
+      for (const tier of tiers) {
+        if (selection.length >= count) break;
+        const available = tier.filter((word) => !excludedKeys.has(word.canonicalKey));
+        if (available.length === 0) continue;
+        const sorted = config.globalRotationEnabled
+          ? [...available].sort((a, b) => {
+              if (a.usageCount !== b.usageCount) return a.usageCount - b.usageCount;
+              const ta = a.lastUsedAt ? Date.parse(a.lastUsedAt) : 0;
+              const tb = b.lastUsedAt ? Date.parse(b.lastUsedAt) : 0;
+              return ta - tb;
+            })
+          : [...available];
 
-    for (const tier of orderedTiers) {
-      if (selected.length >= input.count) break;
-      if (tier.length === 0) continue;
+        const needed = count - selection.length;
+        const windowSize = Math.min(sorted.length, Math.max(needed * 8, Math.ceil(sorted.length * 0.25)));
+        const picked = fisherYatesSample(sorted.slice(0, windowSize), needed);
 
-      const sorted = config.globalRotationEnabled
-        ? [...tier].sort((a, b) => {
-            if (a.usageCount !== b.usageCount) return a.usageCount - b.usageCount;
-            const ta = a.lastUsedAt ? Date.parse(a.lastUsedAt) : 0;
-            const tb = b.lastUsedAt ? Date.parse(b.lastUsedAt) : 0;
-            return ta - tb;
-          })
-        : [...tier];
-
-      const needed = input.count - selected.length;
-      const windowSize = Math.min(sorted.length, Math.max(needed * 8, Math.ceil(sorted.length * 0.25)));
-      const picked = fisherYatesSample(sorted.slice(0, windowSize), needed);
-
-      for (const item of picked) {
-        if (!selectedKeys.has(item.canonicalKey)) {
-          selectedKeys.add(item.canonicalKey);
-          selected.push(item);
+        for (const item of picked) {
+          if (!excludedKeys.has(item.canonicalKey) && !selection.some((word) => word.canonicalKey === item.canonicalKey)) {
+            selection.push(item);
+          }
         }
       }
+      return selection;
+    };
+
+    let selected: WordEntry[];
+    if (input.settings.difficulty === 'mixed') {
+      const hardCount = mixedHardQuota(input.count);
+      const mediumCount = input.count - hardCount;
+      const hardTiers = orderedTiers.map((tier) => tier.filter((word) => effectiveDifficulty(word) === 'hard'));
+      const mediumTiers = orderedTiers.map((tier) => tier.filter((word) => effectiveDifficulty(word) === 'medium'));
+      const hardChoices = takeFromTiers(hardTiers, hardCount);
+      const mediumChoices = takeFromTiers(
+        mediumTiers,
+        mediumCount,
+        new Set(hardChoices.map((word) => word.canonicalKey)),
+      );
+      selected = [...hardChoices, ...mediumChoices];
+      if (selected.length < input.count) {
+        const selectedKeys = new Set(selected.map((word) => word.canonicalKey));
+        const remaining = hardChoices.length < hardCount ? mediumTiers : hardTiers;
+        selected.push(...takeFromTiers(remaining, input.count - selected.length, selectedKeys));
+      }
+      selected = fisherYatesSample(selected, selected.length);
+    } else {
+      selected = takeFromTiers(orderedTiers, input.count);
     }
 
     return {

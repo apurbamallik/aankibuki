@@ -6,21 +6,24 @@ interface LogoProps {
 export function Palette({ size = 44 }: { size?: number }) {
   return (
     <svg viewBox="0 0 68 68" width={size} height={size} aria-hidden="true" className="shrink-0">
-      <rect x="10" y="11" width="43" height="48" rx="9" fill="#14213D" opacity=".12" />
-      <path d="M13 8.5h34a6 6 0 0 1 6 6v41a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6v-41a6 6 0 0 1 6-6Z" fill="#FFF9E9" stroke="#14213D" strokeWidth="3" />
-      <path d="M15 18h30" stroke="#FFC83D" strokeWidth="3" strokeLinecap="round" />
-      <path d="M15 48c6-7 10 6 16-1 3-4 4-8 9-9" fill="none" stroke="#FF5A5F" strokeWidth="3.5" strokeLinecap="round" />
-      <circle cx="17" cy="54" r="2.2" fill="#2EC4B6" />
-      <circle cx="24" cy="54" r="2.2" fill="#FFC83D" />
-      <path d="M35 48 51 22" stroke="#14213D" strokeWidth="10" strokeLinecap="round" />
-      <path d="M35 48 51 22" stroke="#FFC83D" strokeWidth="6" strokeLinecap="round" />
-      <path d="m48 17 5-8 6 4-4 9-4 2Z" fill="#FF5A5F" stroke="#14213D" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="m46 25 7 4" stroke="#14213D" strokeWidth="3" strokeLinecap="round" />
+      <g stroke="#27334F" strokeLinejoin="round" strokeLinecap="round">
+        <path d="m15 51 21-39c2-4 6-5 10-3l6 3c4 2 5 6 3 10L38 60l-14 4Z" fill="#D9AA4F" strokeWidth="2.6" />
+        <path d="m15 51 9 13-15 3Z" fill="#E8D2A6" strokeWidth="2.6" />
+        <path d="m23 55 9 5" fill="none" stroke="#B77D45" strokeWidth="2" />
+        <path d="m38 17 15 8" fill="none" stroke="#F3E7D1" strokeWidth="5" />
+        <ellipse cx="33" cy="34" rx="2.3" ry="3.3" fill="#27334F" stroke="none" />
+        <ellipse cx="45" cy="39" rx="2.3" ry="3.3" fill="#27334F" stroke="none" />
+        <path d="M35 45c3 3 7 3 10 0" fill="none" stroke="#27334F" strokeWidth="2" />
+        <path d="M43 54c-1-8 6-16 14-15 7 1 10 8 6 14-4 7-13 10-20 7Z" fill="#F0DFC2" strokeWidth="2.4" />
+        <circle cx="51" cy="47" r="2.2" fill="#C87568" stroke="none" />
+        <circle cx="59" cy="47" r="2.2" fill="#7C9A9A" stroke="none" />
+        <circle cx="54" cy="55" r="2.2" fill="#D9AA4F" stroke="none" />
+      </g>
     </svg>
   );
 }
 
-/** Compact drawing-pad and brush mark. */
+/** Compact Aankibuki pencil-and-palette mascot mark. */
 export function LogoMark({ size = 34 }: { size?: number }) {
   return <Palette size={size} />;
 }
