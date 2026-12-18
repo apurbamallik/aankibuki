@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ChevronDown, Dices, DoorClosed, Globe, LogIn, Moon, Play, Sun, User, Users } from 'lucide-react';
-import cloud1Png from '../assets/ui/cloud-1.png';
-import cloud2Png from '../assets/ui/cloud-2.png';
 import { AankibukiLogo } from '../components/AankibukiLogo';
 import { AlponaStrip } from '../components/Alpona';
 import { AvatarPicker, generateRandomNickname } from '../components/AvatarPicker';
@@ -29,6 +27,18 @@ interface HomePageProps {
 }
 
 /** Atmospheric Kolkata heritage backdrop silhouettes (Victoria Memorial & colonnade domes). */
+function SkyCloud({ className, second = false }: { className: string; second?: boolean }) {
+  return (
+    <svg viewBox="0 0 120 70" className={className} fill="#FFF2CF" stroke="#F2CC78" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+      {second ? (
+        <path d="M14 55C7 55 4 50 6 44c2-6 8-9 15-8 3-15 15-22 28-18 8 2 13 9 14 18 8-8 22-7 27 3 10-2 19 4 19 12 0 7-6 11-14 11H15c-6 0-9-3-9-7" />
+      ) : (
+        <path d="M13 55C6 54 4 49 6 43c2-7 8-10 16-9 2-14 14-22 27-18 8 2 13 9 14 18 8-7 21-6 26 3 10-2 19 3 20 11 1 8-6 12-14 12H15c-6 0-9-2-9-6" />
+      )}
+    </svg>
+  );
+}
+
 function HeritageBackdrop() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -36,16 +46,11 @@ function HeritageBackdrop() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(255,219,120,0.22),transparent_60%),radial-gradient(ellipse_at_18%_25%,rgba(255,233,170,0.28),transparent_55%)] dark:opacity-25" />
       <KashfulDecor className="ak-kashful-landing" />
       {/* Drifting clouds */}
-      <img
-        src={cloud1Png}
-        alt=""
-        draggable={false}
+      <SkyCloud
         className="ak-sky-cloud absolute left-[-7rem] top-[19%] w-24 opacity-45 dark:opacity-15"
       />
-      <img
-        src={cloud2Png}
-        alt=""
-        draggable={false}
+      <SkyCloud
+        second
         className="ak-sky-cloud ak-sky-cloud--slow absolute left-[-8rem] top-[15%] w-28 opacity-45 dark:opacity-15"
       />
 
