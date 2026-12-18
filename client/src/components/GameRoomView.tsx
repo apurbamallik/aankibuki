@@ -107,7 +107,7 @@ function PlayerChatBubble({
   if (!visible || !position) return null;
   return createPortal(
     <span
-      style={{ position: 'fixed', left: position.left, top: position.top, maxWidth: Math.min(220, Math.max(40, text.length * 7 + 16), window.innerWidth - 16), animationDuration: `${durationMs}ms`, whiteSpace: 'nowrap' }}
+      style={{ position: 'fixed', left: position.left, top: position.top, maxWidth: Math.min(220, Math.max(40, text.length * 7 + 16), window.innerWidth - 16), whiteSpace: 'nowrap' }}
       className={`player-chat-bubble z-[100] truncate rounded-md border border-line/60 bg-[#E5E5E5] px-2 py-1 text-[11px] font-semibold leading-tight text-ink ${position.side === 'right' ? "before:absolute before:-left-1 before:border-b before:border-l" : "before:absolute before:-right-1 before:border-r before:border-t"} before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:border-line/60 before:bg-[#E5E5E5] before:content-['']`}
       aria-label={`Player said: ${text}`}
     >
