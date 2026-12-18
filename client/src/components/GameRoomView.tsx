@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Crown, Globe, Heart, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
 import type { ChatMessage, PublicRoomSnapshot, RoomPlayer, StrokeCommand, WordChoice } from '../types';
@@ -66,13 +66,11 @@ function PlayerChatBubble({
   messageId,
   durationMs,
   playerId,
-  avatarRefs,
 }: {
   text: string;
   messageId: string;
   durationMs: number;
   playerId: string;
-  avatarRefs: MutableRefObject<Map<string, HTMLSpanElement>>;
 }) {
   const [visible, setVisible] = useState(true);
   const [position, setPosition] = useState<{ left: number; top: number; side: 'right' | 'left' } | null>(null);
@@ -85,7 +83,8 @@ function PlayerChatBubble({
 
   useEffect(() => {
     const updatePosition = () => {
-      const avatar = avatarRefs.current.get(playerId);
+      const avatar = [...document.querySelectorAll<HTMLElement>('[data-player-avatar]')]
+        .find((element) => element.dataset.playerAvatar === playerId && element.getClientRects().length > 0);
       if (!avatar) return;
       const rect = avatar.getBoundingClientRect();
       const maxBubbleWidth = Math.min(220, Math.max(40, text.length * 7 + 16), window.innerWidth - 16);
@@ -103,7 +102,7 @@ function PlayerChatBubble({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [avatarRefs, playerId]);
+  }, [playerId]);
 
   if (!visible || !position) return null;
   return createPortal(
@@ -245,7 +244,6 @@ export function GameRoomView({
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
   const mobileGuessFormRef = useRef<HTMLDivElement | null>(null);
-  const playerAvatarRefs = useRef(new Map<string, HTMLSpanElement>());
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -570,10 +568,7 @@ export function GameRoomView({
                   <Check className="h-3.5 w-3.5 text-[#0D5B1C]" aria-label="Guessed" />
                 )}
                 <span
-                  ref={(element) => {
-                    if (element) playerAvatarRefs.current.set(p.playerId, element);
-                    else playerAvatarRefs.current.delete(p.playerId);
-                  }}
+                  data-player-avatar={p.playerId}
                   className={`relative inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
                   title={isDrawingNow ? 'Drawing now' : p.hasGuessedThisTurn ? 'Guessed correctly' : undefined}
                 >
@@ -589,7 +584,6 @@ export function GameRoomView({
                     text={bubbleText}
                     durationMs={2_000}
                     playerId={p.playerId}
-                    avatarRefs={playerAvatarRefs}
                   />
                 )}
               </div>
