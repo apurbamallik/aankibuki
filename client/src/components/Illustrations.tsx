@@ -134,14 +134,14 @@ const BITS = Array.from({ length: 44 }, (_, i) => ({
   w: 6 + (i % 3) * 3,
 }));
 
-export function Confetti() {
+export function Confetti({ burst = false }: { burst?: boolean } = {}) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       {BITS.map((b, i) => (
         <span
           key={i}
-          className="confetti-bit"
-          style={{ left: `${b.left}%`, width: b.w, height: b.w * 1.6, background: b.color, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, borderRadius: 2 }}
+          className={`confetti-bit${burst ? ' confetti-bit--burst' : ''}`}
+          style={{ left: `${b.left}%`, width: b.w, height: b.w * 1.6, background: b.color, animationDelay: burst ? `${(i % 8) * 45}ms` : `${b.delay}s`, animationDuration: burst ? `${1.35 + (i % 5) * 0.12}s` : `${b.dur}s`, borderRadius: 2 }}
         />
       ))}
     </div>

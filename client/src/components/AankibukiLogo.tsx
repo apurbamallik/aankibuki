@@ -1,4 +1,4 @@
-import logoMascotImage from '../assets/ui/aankibuki-logo.jpg';
+import logoMascotImage from '../assets/ui/aankibuki-logo.png';
 
 interface LogoProps {
   compact?: boolean;
@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 export function Palette({ size = 44 }: { size?: number }) {
-  return <img src={logoMascotImage} width={size} height={size} alt="" aria-hidden="true" className="shrink-0 rounded-full border-2 border-ink object-cover [filter:saturate(.82)]" />;
+  return <img src={logoMascotImage} width={size} height={size} alt="" aria-hidden="true" className="shrink-0 object-contain [filter:saturate(.82)]" />;
 }
 
 /** Compact Aankibuki pencil-and-palette mascot mark. */

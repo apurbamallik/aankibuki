@@ -495,6 +495,8 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ribbon-navy { background: #14213d; color: #fff; }
 @keyframes confetti-fall { from { transform: translateY(-20px) rotate(0); opacity: 0; } 10% { opacity: 1; } to { transform: translateY(110vh) rotate(540deg); opacity: 1; } }
 .confetti-bit { position: absolute; top: -20px; animation: confetti-fall linear infinite; }
+@keyframes confetti-board-burst { from { transform: translateY(-20px) rotate(0); opacity: 0; } 12% { opacity: 1; } to { transform: translateY(65dvh) rotate(540deg); opacity: 0; } }
+.confetti-bit--burst { animation-name: confetti-board-burst; animation-iteration-count: 1; }
 
 /* ───────────── Animations (Bengali-festival feel) ───────────── */
 @keyframes ak-spin { to { transform: rotate(360deg); } }

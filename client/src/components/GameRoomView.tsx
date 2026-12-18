@@ -202,6 +202,7 @@ export function GameRoomView({
   const [mobileTyping, setMobileTyping] = useState(false);
   const [guessComposerTop, setGuessComposerTop] = useState(0);
   const [showBoardMessages, setShowBoardMessages] = useState(false);
+  const [showCorrectGuessConfetti, setShowCorrectGuessConfetti] = useState(false);
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
   const mobileGuessFormRef = useRef<HTMLDivElement | null>(null);
@@ -213,6 +214,17 @@ export function GameRoomView({
   const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
   const ranked = [...room.players].sort((a, b) => b.score - a.score);
   const urgent = (room.status === 'drawing' || room.status === 'picking') && room.timeLeft <= 5 && room.timeLeft > 0;
+
+  useEffect(() => {
+    if (room.status !== 'drawing' || !me?.hasGuessedThisTurn) {
+      setShowCorrectGuessConfetti(false);
+      return;
+    }
+
+    setShowCorrectGuessConfetti(true);
+    const timer = window.setTimeout(() => setShowCorrectGuessConfetti(false), 2_500);
+    return () => window.clearTimeout(timer);
+  }, [me?.hasGuessedThisTurn, room.currentRound, room.status]);
   const setDrawingLike = (liked: boolean) => {
     if (reactionPending) return;
     setReactionPending(true);
@@ -667,6 +679,12 @@ export function GameRoomView({
       </span>
     )) : null;
 
+  const visibleCanvasOverlay = canvasOverlay ?? (showCorrectGuessConfetti ? (
+    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true">
+      <Confetti burst />
+    </div>
+  ) : null);
+
   return (
     <div
       className={`game-room alpona-bg relative isolate flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
@@ -780,7 +798,7 @@ export function GameRoomView({
             onEmitStroke={onEmitStroke}
             onUndo={onUndoStroke}
             onClear={onClearCanvas}
-            overlay={canvasOverlay}
+            overlay={visibleCanvasOverlay}
             topRightSlot={canvasThumbsSlot}
             boardMessages={boardMessages}
           />
