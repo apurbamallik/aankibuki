@@ -685,7 +685,11 @@ function MainApp() {
           onResult(!error && response?.ok === true);
         });
       }}
-      onSendReaction={(emoji) => socket.emit('send_reaction', { emoji })}
+      onSendReaction={(emoji, onResult) => {
+        socket.timeout(5000).emit('send_reaction', { emoji }, (error: Error | null, response: { ok?: boolean } | undefined) => {
+          onResult(!error && response?.ok === true);
+        });
+      }}
       onPlayAgain={() => socket.emit('play_again')}
       onLeaveRoom={handleLeaveRoom}
     />

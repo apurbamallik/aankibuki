@@ -334,14 +334,13 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
     socket.on('submit_guess', handleChatOrGuess);
     socket.on('send_chat_message', handleChatOrGuess);
 
-    socket.on('send_reaction', (raw: unknown) => {
+    socket.on('send_reaction', (raw: unknown, ack?: unknown) => {
       const emoji =
         typeof raw === 'object' && raw !== null && 'emoji' in raw && typeof raw.emoji === 'string'
           ? raw.emoji
           : '';
-      if (emoji) {
-        gameManager.sendReaction(socket.id, emoji);
-      }
+      const ok = Boolean(emoji) && gameManager.sendReaction(socket.id, emoji);
+      replyAck(ack, { ok });
     });
 
     socket.on('disconnect', () => {

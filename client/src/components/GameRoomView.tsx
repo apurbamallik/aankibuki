@@ -19,14 +19,18 @@ export interface FloatingReaction {
 function MessageBubble({
   message,
   player,
+  myPlayerId,
 }: {
   message: ChatMessage;
   player?: RoomPlayer;
+  myPlayerId: string;
 }) {
   const isLike = message.type === 'like';
   const isCorrect = message.type === 'correct';
   const isClose = message.type === 'guess_close';
-  const text = message.text.startsWith(`${message.nickname} `) && (isLike || isCorrect)
+  const text = isLike
+    ? message.targetPlayerId === myPlayerId ? 'liked your drawing' : 'liked the drawing'
+    : message.text.startsWith(`${message.nickname} `) && isCorrect
       ? message.text.slice(message.nickname.length + 1)
       : message.text;
   return (
@@ -63,7 +67,7 @@ interface GameRoomViewProps {
   onUndoStroke: () => void;
   onClearCanvas: () => void;
   onSendGuessOrChat: (text: string, onResult: (ok: boolean) => void) => void;
-  onSendReaction: (emoji: string) => void;
+  onSendReaction: (emoji: string, onResult: (ok: boolean) => void) => void;
   onPlayAgain: () => void;
   onLeaveRoom: () => void;
 }
@@ -163,6 +167,8 @@ export function GameRoomView({
   const [sendingMessage, setSendingMessage] = useState(false);
   const [sendError, setSendError] = useState('');
   const [ratedTurn, setRatedTurn] = useState('');
+  const [reactionPending, setReactionPending] = useState(false);
+  const [reactionError, setReactionError] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
   const [guessComposerTop, setGuessComposerTop] = useState(0);
   const [showBoardMessages, setShowBoardMessages] = useState(false);
@@ -179,9 +185,14 @@ export function GameRoomView({
   const urgent = (room.status === 'drawing' || room.status === 'picking') && room.timeLeft <= 5 && room.timeLeft > 0;
   const turnKey = `${room.currentRound}:${room.turnIndex}:${room.currentDrawerId}`;
   const rateDrawing = (emoji: string) => {
-    if (ratedTurn === turnKey) return;
-    setRatedTurn(turnKey);
-    onSendReaction(emoji);
+    if (ratedTurn === turnKey || reactionPending) return;
+    setReactionPending(true);
+    setReactionError('');
+    onSendReaction(emoji, (ok) => {
+      setReactionPending(false);
+      if (ok) setRatedTurn(turnKey);
+      else setReactionError('Like could not be sent. Tap to retry.');
+    });
   };
 
   useEffect(() => {
@@ -501,7 +512,11 @@ export function GameRoomView({
         }
         return (
           <div key={m.id} className="px-2 py-2">
-            <MessageBubble message={m} player={room.players.find((p) => p.playerId === m.playerId)} />
+          <MessageBubble
+            message={m}
+            player={room.players.find((p) => p.playerId === m.playerId)}
+            myPlayerId={myPlayerId}
+          />
           </div>
         );
       })}
@@ -548,7 +563,7 @@ export function GameRoomView({
       <button
         type="button"
         onClick={() => rateDrawing('👍')}
-        disabled={ratedTurn === turnKey || me?.isSpectator}
+        disabled={ratedTurn === turnKey || me?.isSpectator || reactionPending}
         title="Like drawing (+10 points for the drawer)"
         aria-label="Thumbs up drawing"
         className="flex h-8 w-8 items-center justify-center rounded-full border border-patra/40 bg-patra/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
@@ -558,13 +573,14 @@ export function GameRoomView({
       <button
         type="button"
         onClick={() => rateDrawing('👎')}
-        disabled={ratedTurn === turnKey || me?.isSpectator}
+        disabled={ratedTurn === turnKey || me?.isSpectator || reactionPending}
         title="Dislike drawing"
         aria-label="Thumbs down drawing"
         className="flex h-8 w-8 items-center justify-center rounded-full border border-alta/40 bg-alta/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
       >
         <ThumbsDown className="h-4 w-4" />
       </button>
+      {reactionError && <span role="status" className="max-w-36 rounded-lg bg-white/95 px-2 py-1 text-[10px] font-bold text-red-700 shadow">{reactionError}</span>}
     </>
   ) : null;
 

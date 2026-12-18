@@ -117,7 +117,10 @@ export interface GameManagerOptions {
   finishedRoomTtlMs?: number;
 }
 
-const GUESS_RANK_POINTS = [100, 80, 60] as const;
+const CORRECT_GUESS_BASE_POINTS = 50;
+const CORRECT_GUESS_SPEED_POINTS = 50;
+const FIRST_CORRECT_GUESS_BONUS = 25;
+const DRAWER_POINTS_PER_CORRECT_GUESS = 25;
 
 export function createDefaultSettings(partial?: Partial<RoomSettings>): RoomSettings {
   return RoomSettingsSchema.parse(partial ?? {});
@@ -1343,16 +1346,22 @@ export class GameManager {
           const rankIdx = room.correctGuessOrder.length;
           room.correctGuessOrder.push(player.playerId);
 
-          const guesserPoints = GUESS_RANK_POINTS[rankIdx] ?? 40;
+          const isFirstCorrectGuess = rankIdx === 0;
+          const drawTime = Math.max(1, room.settings.drawTime);
+          const timeRemaining = Math.max(0, Math.min(drawTime, room.timeLeft));
+          const speedBonus = Math.floor((timeRemaining / drawTime) * CORRECT_GUESS_SPEED_POINTS);
+          const firstGuessBonus = isFirstCorrectGuess ? FIRST_CORRECT_GUESS_BONUS : 0;
+          const guesserPoints = CORRECT_GUESS_BASE_POINTS + speedBonus + firstGuessBonus;
           player.roundScore += guesserPoints;
           player.score += guesserPoints;
 
-          // Award drawer based on how many players guessed correctly (capped at +120 per turn)
+          // Reward the drawer once for every correct guess in this turn.
           const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
+          let drawerPointsAwarded = 0;
           if (drawer && drawer.playerId !== player.playerId) {
-            const drawerBonus = Math.max(0, Math.min(25, 120 - rankIdx * 25));
-            drawer.roundScore += drawerBonus;
-            drawer.score += drawerBonus;
+            drawerPointsAwarded = DRAWER_POINTS_PER_CORRECT_GUESS;
+            drawer.roundScore += drawerPointsAwarded;
+            drawer.score += drawerPointsAwarded;
           }
 
           // IMPORTANT: Never reveal the secret word in public correct_guess broadcast!
@@ -1360,6 +1369,9 @@ export class GameManager {
             playerId: player.playerId,
             nickname: player.nickname,
             pointsAwarded: guesserPoints,
+            speedBonus,
+            firstGuessBonus,
+            drawerPointsAwarded,
             rank: rankIdx + 1,
             players: room.players.map((p) => ({ ...p })),
           });
@@ -1368,7 +1380,7 @@ export class GameManager {
             id: uuidv4(),
             playerId: player.playerId,
             nickname: player.nickname,
-            text: `${player.nickname} guessed the word! (+${guesserPoints})`,
+            text: `${player.nickname} guessed the word! (+${guesserPoints} points${firstGuessBonus ? ', first guess bonus' : ''}${drawerPointsAwarded ? ` · drawer +${drawerPointsAwarded}` : ''})`,
             type: 'correct',
             createdAt: now,
           } satisfies ChatMessage);
