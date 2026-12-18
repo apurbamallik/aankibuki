@@ -450,6 +450,9 @@
   .hero-artwork .ak-cloud-drift { animation: ak-cloud-drift 11s ease-in-out infinite !important; }
   .hero-artwork .ak-cloud-drift-slow { animation: ak-cloud-drift 15s ease-in-out infinite reverse !important; }
   .hero-artwork .ak-hero-float { animation: ak-hero-float 5.2s ease-in-out infinite !important; }
+  /* Keep the lobby's decorative mandala and kashful gently animated too. */
+  .alpona-bg .ak-spin { animation: ak-spin 80s linear infinite !important; }
+  .alpona-bg .ak-sway { animation: ak-sway 4.2s ease-in-out infinite !important; }
   .ak-kash-sway { animation: ak-kash-sway 4.8s ease-in-out infinite !important; }
   .ak-kash-sway-reverse { animation: ak-kash-sway-reverse 5.3s ease-in-out infinite !important; }
 }
