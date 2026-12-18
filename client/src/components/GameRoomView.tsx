@@ -536,9 +536,9 @@ export function GameRoomView({
           (message) => message.playerId === p.playerId && ['chat', 'guess_close', 'like', 'dislike'].includes(message.type),
         );
         const bubbleText = latestPlayerMessage?.type === 'like'
-          ? 'Liked the drawing 👍'
+          ? '👍'
           : latestPlayerMessage?.type === 'dislike'
-            ? 'Disliked the drawing 👎'
+            ? '👎'
             : latestPlayerMessage?.text;
         const rowCls = p.hasGuessedThisTurn
           ? 'bg-patra/10 text-ink'
