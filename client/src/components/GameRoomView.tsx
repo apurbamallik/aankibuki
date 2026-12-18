@@ -541,7 +541,7 @@ export function GameRoomView({
                     key={latestPlayerMessage.id}
                     messageId={latestPlayerMessage.id}
                     text={bubbleText}
-                    durationMs={latestPlayerMessage.type === 'like' || latestPlayerMessage.type === 'dislike' ? 2_000 : 1_000}
+                    durationMs={2_000}
                   />
                 )}
               </div>
