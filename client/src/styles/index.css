@@ -186,7 +186,7 @@
     position: fixed;
     z-index: 60;
     right: 5px;
-    bottom: calc(var(--layout-height, 100dvh) - var(--visible-top, 0px) - var(--visible-height, 100dvh));
+    bottom: auto;
     left: 5px;
     order: 0;
     padding-bottom: 0;

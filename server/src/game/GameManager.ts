@@ -1434,19 +1434,21 @@ export class GameManager {
       room.drawingLikes.add(player.playerId);
       if (emoji === '👍') {
         const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
+        // Post the like independently of drawer lookup so every room member
+        // still sees the chat event if the drawer disconnected mid-turn.
+        this.emitRoomEvent(room.roomId, 'chat_message', {
+          id: uuidv4(),
+          playerId: player.playerId,
+          nickname: player.nickname,
+          text: `${player.nickname} liked the drawing`,
+          type: 'like',
+          ...(drawer ? { targetPlayerId: drawer.playerId } : {}),
+          createdAt: Date.now(),
+        } satisfies ChatMessage);
         if (drawer) {
           drawer.score += 10;
           drawer.roundScore += 10;
           this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
-          this.emitRoomEvent(room.roomId, 'chat_message', {
-            id: uuidv4(),
-            playerId: player.playerId,
-            nickname: player.nickname,
-            text: `${player.nickname} liked the drawing`,
-            type: 'like',
-            targetPlayerId: drawer.playerId,
-            createdAt: Date.now(),
-          } satisfies ChatMessage);
         }
       }
     }

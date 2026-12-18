@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Crown, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
 import type { ChatMessage, PublicRoomSnapshot, RoomPlayer, StrokeCommand, WordChoice } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
@@ -164,10 +164,11 @@ export function GameRoomView({
   const [sendError, setSendError] = useState('');
   const [ratedTurn, setRatedTurn] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
-  const [viewport, setViewport] = useState({ height: 0, top: 0, layoutHeight: 0 });
+  const [guessComposerTop, setGuessComposerTop] = useState(0);
   const [showBoardMessages, setShowBoardMessages] = useState(false);
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
+  const mobileGuessFormRef = useRef<HTMLDivElement | null>(null);
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -202,19 +203,30 @@ export function GameRoomView({
   useEffect(() => {
     if (!mobileTyping) return;
     const visual = window.visualViewport;
-    const syncViewport = () => setViewport({
-      height: visual?.height ?? window.innerHeight,
-      top: visual?.offsetTop ?? 0,
-      layoutHeight: window.innerHeight,
-    });
-    syncViewport();
-    visual?.addEventListener('resize', syncViewport);
-    visual?.addEventListener('scroll', syncViewport);
-    window.addEventListener('resize', syncViewport);
+    const positionComposer = () => {
+      const visibleHeight = visual?.height ?? window.innerHeight;
+      const visibleTop = visual?.offsetTop ?? 0;
+      const composer = mobileGuessFormRef.current;
+      if (composer) {
+        setGuessComposerTop(Math.max(0, visibleTop + visibleHeight - composer.offsetHeight));
+      }
+    };
+    const updateViewport = () => {
+      window.requestAnimationFrame(positionComposer);
+    };
+    updateViewport();
+    visual?.addEventListener('resize', updateViewport);
+    visual?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    const composerObserver = mobileGuessFormRef.current && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(positionComposer)
+      : null;
+    if (composerObserver && mobileGuessFormRef.current) composerObserver.observe(mobileGuessFormRef.current);
     return () => {
-      visual?.removeEventListener('resize', syncViewport);
-      visual?.removeEventListener('scroll', syncViewport);
-      window.removeEventListener('resize', syncViewport);
+      visual?.removeEventListener('resize', updateViewport);
+      visual?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      composerObserver?.disconnect();
     };
   }, [mobileTyping]);
 
@@ -566,11 +578,6 @@ export function GameRoomView({
   return (
     <div
       className={`game-room alpona-bg flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
-      style={mobileTyping && viewport.height ? {
-        '--visible-height': `${viewport.height}px`,
-        '--visible-top': `${viewport.top}px`,
-        '--layout-height': `${viewport.layoutHeight}px`,
-      } as CSSProperties : undefined}
     >
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
@@ -696,7 +703,11 @@ export function GameRoomView({
         {/* MOBILE BELOW CANVAS: Configurable Top/Bottom Input + Side-by-Side Players & Chat (matching mobile screenshot) */}
         <div className="mobile-game-chat flex flex-1 flex-col gap-2 lg:hidden">
           {prefs.mobileChatInputLayout === 'top' && (
-            <div className="mobile-guess-form overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div
+              ref={mobileGuessFormRef}
+              style={mobileTyping ? { top: `${guessComposerTop}px`, bottom: 'auto' } : undefined}
+              className="mobile-guess-form overflow-hidden rounded-2xl border border-line bg-surface shadow-sm"
+            >
               {guessForm}
             </div>
           )}
@@ -719,7 +730,11 @@ export function GameRoomView({
           </div>
 
           {prefs.mobileChatInputLayout === 'bottom' && (
-            <div className="mobile-guess-form sticky bottom-0 z-20 overflow-hidden rounded-2xl border border-line bg-surface shadow-md safe-pb">
+            <div
+              ref={mobileGuessFormRef}
+              style={mobileTyping ? { top: `${guessComposerTop}px`, bottom: 'auto' } : undefined}
+              className="mobile-guess-form sticky bottom-0 z-20 overflow-hidden rounded-2xl border border-line bg-surface shadow-md safe-pb"
+            >
               {guessForm}
             </div>
           )}
