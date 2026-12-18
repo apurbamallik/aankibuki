@@ -9,8 +9,7 @@ import type {
   WordEngineAdminConfig,
   WordEntry,
 } from '../types';
-
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+import { getBackendBaseUrl } from './serverConfig';
 
 function getAdminToken(): string | null {
   return sessionStorage.getItem('aankibuki_admin_token');
@@ -34,7 +33,8 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${url}`, {
+  const apiBase = getBackendBaseUrl();
+  const res = await fetch(`${apiBase}${url}`, {
     ...init,
     headers,
   });

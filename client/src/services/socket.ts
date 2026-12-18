@@ -1,21 +1,23 @@
 import { io, type Socket } from 'socket.io-client';
-
-const ENV_SOCKET_URL = (
-  (import.meta.env.VITE_SOCKET_URL as string | undefined) ||
-  (import.meta.env.VITE_API_URL as string | undefined) ||
-  ''
-).replace(/\/$/, '');
+import {
+  BACKEND_MISSING_CODE,
+  getBackendBaseUrl,
+  getConfiguredExternalBackendUrl,
+  isStaticOnlyHostname,
+  probeBackendHealth,
+} from './serverConfig';
 
 let socketInstance: Socket | null = null;
-
-export function getSocketBaseUrl(): string {
-  if (ENV_SOCKET_URL) return ENV_SOCKET_URL;
-  return typeof window !== 'undefined' ? window.location.origin : '';
-}
+let socketOrigin = '';
 
 export function getSocket(): Socket {
-  if (!socketInstance) {
-    socketInstance = io(getSocketBaseUrl(), {
+  const baseUrl = getBackendBaseUrl();
+  if (!socketInstance || socketOrigin !== baseUrl) {
+    if (socketInstance) {
+      socketInstance.disconnect();
+    }
+    socketOrigin = baseUrl;
+    socketInstance = io(baseUrl, {
       transports: ['polling', 'websocket'],
       autoConnect: true,
       reconnection: true,
@@ -28,14 +30,23 @@ export function getSocket(): Socket {
   return socketInstance;
 }
 
-async function ensureSocketConnected(socket: Socket, maxWaitMs = 22_000): Promise<void> {
+export function resetSocketConnection(): Socket {
+  if (socketInstance) {
+    socketInstance.disconnect();
+    socketInstance = null;
+    socketOrigin = '';
+  }
+  return getSocket();
+}
+
+async function ensureSocketConnected(socket: Socket, maxWaitMs = 24_000): Promise<void> {
   if (socket.connected) return;
 
-  const base = getSocketBaseUrl();
-  if (base && typeof fetch === 'function') {
-    // Wake sleeping backend servers (e.g. Render free tier) while establishing Socket.IO handshake
-    void fetch(`${base}/api/health`, { mode: 'cors', cache: 'no-store' }).catch(() => undefined);
-  }
+  const base = getBackendBaseUrl();
+  const hasExternal = Boolean(getConfiguredExternalBackendUrl());
+
+  // Probe /api/health while connecting: distinguishes a sleeping backend (Render) from a static-only host (Vercel without backend URL)
+  const healthPromise = probeBackendHealth(base);
 
   if (!socket.active) {
     socket.connect();
@@ -51,6 +62,13 @@ async function ensureSocketConnected(socket: Socket, maxWaitMs = 22_000): Promis
       socket.off('connect_error', onConnectError);
     };
 
+    const failWith = (message: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(message));
+    };
+
     const onConnect = () => {
       if (settled) return;
       settled = true;
@@ -60,32 +78,20 @@ async function ensureSocketConnected(socket: Socket, maxWaitMs = 22_000): Promis
 
     const onConnectError = (err: Error) => {
       errCount++;
-      // If hosted on a static domain like vercel.app without VITE_SOCKET_URL configured, fail fast with a clear setup hint
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      const noExternalUrl = !ENV_SOCKET_URL && (host.endsWith('.vercel.app') || host.endsWith('.netlify.app'));
-      if (noExternalUrl && errCount >= 2) {
+      void healthPromise.then((hasBackendOnOrigin) => {
         if (settled) return;
-        settled = true;
-        cleanup();
-        reject(
-          new Error(
-            'Multiplayer server URL missing. Set VITE_SOCKET_URL in deployment env or deploy full-stack on Render.',
-          ),
-        );
-      }
-      if (errCount >= 6) {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(new Error(`Unable to connect to game server (${err.message}). Please try again.`));
-      }
+        if (!hasExternal && isStaticOnlyHostname() && !hasBackendOnOrigin && errCount >= 2) {
+          failWith(BACKEND_MISSING_CODE);
+          return;
+        }
+        if (errCount >= 6) {
+          failWith(`Unable to reach game server (${err.message}). Please try again.`);
+        }
+      });
     };
 
     const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error('Game server is waking up or unreachable. Please tap Create Room again in a few seconds.'));
+      failWith('Game server is waking up or unreachable. Please tap Create Room again.');
     }, maxWaitMs);
 
     socket.on('connect', onConnect);
@@ -99,7 +105,7 @@ export async function emitWithAck<T extends Record<string, unknown>>(
   timeoutMs = 15_000,
 ): Promise<T> {
   const socket = getSocket();
-  await ensureSocketConnected(socket, 22_000);
+  await ensureSocketConnected(socket, 24_000);
 
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

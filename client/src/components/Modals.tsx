@@ -1,10 +1,34 @@
-import { Database, HelpCircle, Keyboard, Moon, RotateCcw, ShieldCheck, Settings, Sun, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  Database,
+  ExternalLink,
+  HelpCircle,
+  Keyboard,
+  Moon,
+  RotateCcw,
+  Server,
+  ShieldCheck,
+  Settings,
+  Sun,
+  Trash2,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import boyCharPng from '../assets/ui/boy-character.png';
 import girlCharPng from '../assets/ui/girl-character.png';
 import { useTheme } from '../context/ThemeContext';
 import { localSqlite, type LocalSqliteStats } from '../db/localSqlite';
 import { api } from '../services/api';
+import {
+  getConfiguredExternalBackendUrl,
+  normalizeServerUrl,
+  probeBackendHealth,
+  setCustomServerUrl,
+} from '../services/serverConfig';
+import { resetSocketConnection } from '../services/socket';
 import { soundEngine } from '../services/sound';
 import { resetHotkeys, useGamePreferences, type HotkeyBindings } from '../utils/gameSettings';
 import { EDITION_PRESETS, type PlayerAvatar } from '../types';
@@ -424,6 +448,165 @@ export function GlobalLeaderboardModal({ open, onClose }: { open: boolean; onClo
           </li>
         ))}
       </ol>
+    </Modal>
+  );
+}
+
+const RENDER_DEPLOY_URL = 'https://render.com/deploy?repo=https://github.com/apurbamallik/aankibuki';
+
+export function BackendSetupModal({
+  open,
+  onClose,
+  onConnected,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConnected?: () => void;
+}) {
+  const [serverInput, setServerInput] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusOk, setStatusOk] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setServerInput(getConfiguredExternalBackendUrl());
+    setStatusError(null);
+    setStatusOk(null);
+  }, [open]);
+
+  const handleConnect = async () => {
+    const normalized = normalizeServerUrl(serverInput);
+    if (!normalized) {
+      setStatusError('Enter your Render / Node server URL (for example, https://aankibuki-api.onrender.com).');
+      return;
+    }
+
+    setChecking(true);
+    setStatusError(null);
+    setStatusOk(null);
+
+    try {
+      const ok = await probeBackendHealth(normalized);
+      if (!ok) {
+        setStatusError(
+          `Could not verify ${normalized}/api/health yet. Make sure your Render server finished deploying and try again.`,
+        );
+        return;
+      }
+
+      setCustomServerUrl(normalized);
+      resetSocketConnection();
+      setStatusOk(`Connected to ${normalized}!`);
+      onConnected?.();
+      setTimeout(() => {
+        onClose();
+      }, 450);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleReset = () => {
+    setCustomServerUrl('');
+    resetSocketConnection();
+    setServerInput('');
+    setStatusError(null);
+    setStatusOk('Reset to default host origin.');
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Connect Multiplayer Server" wide>
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-line bg-surface2 p-3.5 text-sm leading-relaxed text-muted">
+          <p className="font-display text-[15px] font-bold text-ink">Why am I seeing this?</p>
+          <p className="mt-1">
+            This frontend is hosted on a static site host (like Vercel), which serves pages only and cannot run live{' '}
+            <strong className="text-ink">Socket.IO</strong> multiplayer rooms. Connect your Aankibuki Node server URL
+            below or deploy the full-stack server for free in 1 click on Render.
+          </p>
+        </div>
+
+        {/* Option 1: Paste running backend URL */}
+        <div className="space-y-2 rounded-2xl border border-line bg-surface2 p-4">
+          <label htmlFor="backend-url-input" className="flex items-center gap-2 font-display text-base font-bold">
+            <Server className="h-4 w-4 text-ink" /> Paste live backend URL
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="backend-url-input"
+              type="url"
+              value={serverInput}
+              onChange={(e) => {
+                setServerInput(e.target.value);
+                setStatusError(null);
+              }}
+              placeholder="https://your-aankibuki-server.onrender.com"
+              className="h-11 flex-1 rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-haldi"
+              onKeyDown={(e) => e.key === 'Enter' && void handleConnect()}
+            />
+            <button
+              type="button"
+              onClick={() => void handleConnect()}
+              disabled={checking}
+              className="btn-haldi h-11 shrink-0 px-5 text-sm font-extrabold"
+            >
+              {checking ? 'Checking…' : 'Save & Connect'}
+            </button>
+          </div>
+
+          {statusError && (
+            <p className="rounded-xl bg-[#FAD2CF] px-3 py-2 text-xs font-bold text-[#E12D39] dark:bg-alta/25 dark:text-[#FF9592]">
+              {statusError}
+            </p>
+          )}
+          {statusOk && (
+            <p className="flex items-center gap-1.5 rounded-xl bg-[#E8FAF0] px-3 py-2 text-xs font-bold text-[#117A3D] dark:bg-patra/20 dark:text-patra">
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> {statusOk}
+            </p>
+          )}
+
+          <p className="text-xs text-muted">
+            Tip: For permanent team builds on Vercel, add{' '}
+            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">VITE_SOCKET_URL</code> and{' '}
+            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">VITE_API_URL</code> in
+            Vercel Project Settings → Environment Variables and redeploy, or share your site link with{' '}
+            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink">?server=https://...</code>.
+          </p>
+        </div>
+
+        {/* Option 2: 1-Click Render Full-Stack Deploy */}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#BFEAD1] bg-[#E8FAF0] p-4 sm:flex-row sm:items-center dark:border-patra/40 dark:bg-patra/15">
+          <div className="space-y-0.5">
+            <p className="font-display text-base font-extrabold text-[#117A3D] dark:text-patra">
+              Don’t have a backend URL yet?
+            </p>
+            <p className="text-xs font-semibold text-[#117A3D]/85 dark:text-ink/80">
+              Deploy the free all-in-one server on Render (serves both UI + multiplayer rooms automatically).
+            </p>
+          </div>
+          <a
+            href={RENDER_DEPLOY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-ink inline-flex h-10 shrink-0 items-center justify-center gap-1.5 px-4 text-sm font-bold"
+          >
+            Deploy on Render <ExternalLink className="h-4 w-4" />
+          </a>
+        </div>
+
+        {getConfiguredExternalBackendUrl() && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="text-xs font-bold text-muted underline hover:text-ink"
+            >
+              Clear saved custom server URL
+            </button>
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: aankibuki-api
-    env: node
+    name: aankibuki
+    runtime: node
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
@@ -11,19 +11,13 @@ services:
         value: production
       - key: NODE_VERSION
         value: 22.14.0
-      - key: PORT
-        value: 4000
       - key: CLIENT_URL
-        sync: false
-      - key: MONGODB_URI
-        sync: false
-      - key: REDIS_URL
-        sync: false
+        value: "*"
       - key: ADMIN_USERNAME
         value: admin
       - key: ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: JWT_SECRET
         generateValue: true
       - key: ENABLE_WORD_SCHEDULER
-        value: true
+        value: "true"

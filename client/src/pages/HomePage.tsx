@@ -7,9 +7,10 @@ import { AlponaStrip } from '../components/Alpona';
 import { AvatarPicker, generateRandomNickname } from '../components/AvatarPicker';
 import { AvatarSvg } from '../components/AvatarSvg';
 import { HeroIllustration } from '../components/HeroIllustration';
-import { GlobalLeaderboardModal, HowToPlayModal, ProfileModal, SettingsModal } from '../components/Modals';
+import { BackendSetupModal, GlobalLeaderboardModal, HowToPlayModal, ProfileModal, SettingsModal } from '../components/Modals';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
+import { BACKEND_MISSING_CODE, SERVER_CHANGED_EVENT } from '../services/serverConfig';
 import { EDITION_PRESETS, type PlayerAvatar, type PublicRoomSummary, type Region, type WordCategory } from '../types';
 
 interface HomePageProps {
@@ -96,7 +97,7 @@ export function HomePage({
   const [editionId, setEditionId] = useState<string>(EDITION_PRESETS[0]!.id);
   const [online, setOnline] = useState(1);
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
-  const [modal, setModal] = useState<'how' | 'settings' | 'board' | 'profile' | null>(null);
+  const [modal, setModal] = useState<'how' | 'settings' | 'board' | 'profile' | 'server' | null>(null);
 
   const edition = EDITION_PRESETS.find((e) => e.id === editionId) ?? EDITION_PRESETS[0]!;
   const trimmed = code.trim();
@@ -108,6 +109,12 @@ export function HomePage({
       setJoinOpen(true);
     }
   }, [initialRoomCode]);
+
+  useEffect(() => {
+    if (errorBanner === BACKEND_MISSING_CODE) {
+      setModal('server');
+    }
+  }, [errorBanner]);
 
   useEffect(() => {
     let alive = true;
@@ -123,9 +130,12 @@ export function HomePage({
     };
     void load();
     const id = setInterval(() => void load(), 12_000);
+    const onServerChanged = () => void load();
+    window.addEventListener(SERVER_CHANGED_EVENT, onServerChanged);
     return () => {
       alive = false;
       clearInterval(id);
+      window.removeEventListener(SERVER_CHANGED_EVENT, onServerChanged);
     };
   }, []);
 
@@ -268,15 +278,29 @@ export function HomePage({
           {/* Controls Stack */}
           <div className="mt-5 w-full max-w-[440px] space-y-3">
             {/* Show error/closed banner ONLY when an actual error or room-close event occurred */}
-            {errorBanner && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="animate-rise flex items-center gap-2.5 rounded-full bg-[#FAD2CF] px-4 py-2 text-[14px] font-bold text-[#E12D39] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:bg-alta/25 dark:text-[#FF9592]"
+            {errorBanner === BACKEND_MISSING_CODE ? (
+              <button
+                type="button"
+                onClick={() => setModal('server')}
+                className="animate-rise flex w-full items-center justify-between gap-2.5 rounded-full bg-[#FAD2CF] px-4 py-2 text-left text-[13.5px] font-bold text-[#E12D39] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition hover:bg-[#f7c3bf] dark:bg-alta/25 dark:text-[#FF9592]"
               >
-                <DoorClosed className="h-4 w-4 shrink-0" />
-                <span className="truncate">{errorBanner}</span>
-              </div>
+                <span className="flex items-center gap-2 truncate">
+                  <DoorClosed className="h-4 w-4 shrink-0" />
+                  Multiplayer backend not linked yet
+                </span>
+                <span className="shrink-0 underline">Connect Server</span>
+              </button>
+            ) : (
+              errorBanner && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="animate-rise flex items-center gap-2.5 rounded-full bg-[#FAD2CF] px-4 py-2 text-[14px] font-bold text-[#E12D39] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:bg-alta/25 dark:text-[#FF9592]"
+                >
+                  <DoorClosed className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{errorBanner}</span>
+                </div>
+              )
             )}
 
             {/* Live public room alert pill (shown cleanly only when an open room is waiting) */}
@@ -455,6 +479,10 @@ export function HomePage({
       <HowToPlayModal open={modal === 'how'} onClose={() => setModal(null)} />
       <SettingsModal open={modal === 'settings'} onClose={() => setModal(null)} />
       <GlobalLeaderboardModal open={modal === 'board'} onClose={() => setModal(null)} />
+      <BackendSetupModal
+        open={modal === 'server'}
+        onClose={() => setModal(null)}
+      />
       <ProfileModal
         open={modal === 'profile'}
         nickname={nickname}

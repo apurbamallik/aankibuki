@@ -7,6 +7,14 @@ import { ThemeProvider } from './context/ThemeContext';
 import { localSqlite } from './db/localSqlite';
 import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
+import {
+  BACKEND_MISSING_CODE,
+  SERVER_CHANGED_EVENT,
+  getBackendBaseUrl,
+  getConfiguredExternalBackendUrl,
+  isStaticOnlyHostname,
+  probeBackendHealth,
+} from './services/serverConfig';
 import { emitWithAck, getSocket } from './services/socket';
 import { soundEngine } from './services/sound';
 import { safeLocalGet, safeLocalSet, safeSessionGet, safeSessionRemove, safeSessionSet } from './utils/safeStorage';
@@ -94,6 +102,16 @@ function MainApp() {
   } | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [serverEpoch, setServerEpoch] = useState(0);
+
+  useEffect(() => {
+    const onServerChanged = () => {
+      setErrorBanner(null);
+      setServerEpoch((n) => n + 1);
+    };
+    window.addEventListener(SERVER_CHANGED_EVENT, onServerChanged);
+    return () => window.removeEventListener(SERVER_CHANGED_EVENT, onServerChanged);
+  }, []);
 
   const lastRoomCodeRef = useRef<string | null>(safeSessionGet('aankibuki_last_room'));
   const inviteAutoJoinDoneRef = useRef(false);
@@ -148,6 +166,25 @@ function MainApp() {
 
   useEffect(() => {
     const socket = getSocket();
+    let staticProbeFailures = 0;
+
+    const checkStaticHostDuringInvite = () => {
+      if (roomRef.current) return;
+      staticProbeFailures += 1;
+      if (
+        !getConfiguredExternalBackendUrl() &&
+        isStaticOnlyHostname() &&
+        staticProbeFailures >= 2
+      ) {
+        void probeBackendHealth(getBackendBaseUrl()).then((healthy) => {
+          if (!healthy && !roomRef.current) {
+            inviteAutoJoinDoneRef.current = false;
+            setJoiningViaLink(false);
+            setErrorBanner(BACKEND_MISSING_CODE);
+          }
+        });
+      }
+    };
 
     const attemptDirectJoinOrReconnect = () => {
       // Priority 1: Direct invite URL (?room=CODE or /room/CODE) enters straight into room / live game
@@ -397,6 +434,8 @@ function MainApp() {
     };
 
     socket.on('connect', attemptDirectJoinOrReconnect);
+    socket.on('connect', attemptDirectJoinOrReconnect);
+    socket.on('connect_error', checkStaticHostDuringInvite);
     socket.on('room_updated', onRoomUpdated);
     socket.on('player_joined', onPlayerJoined);
     socket.on('player_left', onPlayerLeft);
@@ -418,6 +457,7 @@ function MainApp() {
 
     return () => {
       socket.off('connect', attemptDirectJoinOrReconnect);
+      socket.off('connect_error', checkStaticHostDuringInvite);
       socket.off('room_updated', onRoomUpdated);
       socket.off('player_joined', onPlayerJoined);
       socket.off('player_left', onPlayerLeft);
@@ -437,7 +477,7 @@ function MainApp() {
       socket.off('kicked', onKicked);
       socket.off('error_event', onErrorEvent);
     };
-  }, [enterRoomSuccess, initialRoomCode]);
+  }, [enterRoomSuccess, initialRoomCode, serverEpoch]);
 
   const handlePlayPublic = async (region: Region) => {
     setBusy(true);
