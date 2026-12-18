@@ -41,7 +41,13 @@ import {
   WordEntry,
   WordUsageHistoryRecord,
 } from '../types.js';
-import { canonicalKey, isProfaneOrInvalid, normalizeText } from '../utils/wordNormalize.js';
+import {
+  canonicalKey,
+  countWordCharacters,
+  isProfaneOrInvalid,
+  MAX_WORD_CHARACTERS,
+  normalizeText,
+} from '../utils/wordNormalize.js';
 import { isWellKnownCandidateShape } from '../word-discovery/wellKnownFilter.js';
 import { CandidateWordInput, validateAndBuildWord } from '../word-engine/wordValidator.js';
 
@@ -199,9 +205,11 @@ export class DataStore {
     if (mongo) {
       await DrawingLikeModel.createIndexes();
       await this.loadFromMongo();
+      this.promoteLongWordsToHard();
       this.purgeUnverifiedOnlineWords();
     } else if (!this.skipDiskPersist) {
       await this.loadFromDisk();
+      this.promoteLongWordsToHard();
       this.purgeUnverifiedOnlineWords();
     }
 
@@ -390,6 +398,29 @@ export class DataStore {
       }
     }
     return removed;
+  }
+
+  private promoteLongWordsToHard(): number {
+    const promoted: WordEntry[] = [];
+    for (const word of this.words.values()) {
+      if (countWordCharacters(word.canonicalWord) <= MAX_WORD_CHARACTERS || word.difficulty === 'hard') continue;
+      word.difficulty = 'hard';
+      promoted.push(word);
+    }
+    if (promoted.length === 0) return 0;
+
+    this.invalidateWordCaches();
+    if (this.sqliteStmts) {
+      this.runInSqliteTransaction(() => {
+        for (const word of promoted) this.bindWordUpsert(word);
+      });
+    }
+    if (isMongoReady()) {
+      for (const word of promoted) {
+        void WordModel.updateOne({ wordId: word.wordId }, { $set: { difficulty: 'hard' } }).catch(() => undefined);
+      }
+    }
+    return promoted.length;
   }
 
   isInitialized(): boolean {
@@ -1157,6 +1188,7 @@ export class DataStore {
     if (patch.region !== undefined) existing.region = patch.region;
     if (patch.approvalStatus !== undefined) existing.approvalStatus = patch.approvalStatus;
     if (patch.enabled !== undefined) existing.enabled = patch.enabled;
+    if (countWordCharacters(existing.canonicalWord) > MAX_WORD_CHARACTERS) existing.difficulty = 'hard';
 
     this.invalidateWordCaches();
     this.bindWordUpsert(existing);

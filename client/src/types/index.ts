@@ -115,6 +115,7 @@ export interface PublicRoomSnapshot {
   usedWordCount: number;
   canvasHistory: StrokeCommand[];
   lastRevealedWord: string | null;
+  correctGuessCount: number;
   drawingId?: string | null;
   drawingLikeCount?: number;
   drawingDislikeCount?: number;

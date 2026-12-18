@@ -9,8 +9,10 @@ import {
 } from '../types.js';
 import {
   canonicalKey,
+  countWordCharacters,
   isBanglishAscii,
   isProfaneOrInvalid,
+  MAX_WORD_CHARACTERS,
   normalizeText,
 } from '../utils/wordNormalize.js';
 
@@ -35,12 +37,13 @@ const EASY_KEYWORDS = ['fuchka', 'doi', 'tea', 'cha', 'taxi', 'tram', 'bus', 'fi
 const HARD_KEYWORDS = ['tarapith', 'chandannagar', 'madhusudan', 'bibhutibhushan', 'satyajit', 'bhatiali', 'koshakushi', 'nandan'];
 
 export function inferDifficulty(word: string, explicit?: Difficulty): Difficulty {
+  if (countWordCharacters(word) > MAX_WORD_CHARACTERS) return 'hard';
   if (explicit) return explicit;
   const n = normalizeText(word);
   if (EASY_KEYWORDS.some((k) => n.includes(k)) || (n.length <= 7 && !n.includes(' '))) {
     return 'easy';
   }
-  if (HARD_KEYWORDS.some((k) => n.includes(k)) || n.length >= 16 || n.split(' ').length >= 3) {
+  if (HARD_KEYWORDS.some((k) => n.includes(k)) || n.split(' ').length >= 3) {
     return 'hard';
   }
   return 'medium';
@@ -117,7 +120,8 @@ export function validateAndBuildWord(
   nowIso = new Date().toISOString(),
 ): ValidationResult {
   const trimmed = input.word.trim().replace(/\s+/g, ' ');
-  if (!trimmed || trimmed.length < 2 || trimmed.length > 42) {
+  const characterCount = countWordCharacters(trimmed);
+  if (!trimmed || characterCount < 2 || trimmed.length > 42) {
     return { valid: false, reason: 'Word length must be between 2 and 42 characters' };
   }
   if (!isBanglishAscii(trimmed)) {

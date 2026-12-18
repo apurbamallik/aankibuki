@@ -696,9 +696,9 @@ export function GameRoomView({
           </div>
 
           <div className="order-3 col-span-2 min-w-0 rounded-xl bg-white/10 px-2 py-1.5 text-center sm:order-none sm:col-span-1 sm:bg-transparent sm:py-0">
-            {isDrawer && secretWord && room.status === 'drawing' ? (
+            {secretWord && room.status === 'drawing' && (isDrawer || me?.hasGuessedThisTurn) ? (
               <HeaderHintStrip
-                label="DRAW THIS"
+                label={isDrawer ? 'DRAW THIS' : 'YOU GOT IT'}
                 hint=""
                 groups={[]}
                 wordText={secretWord.word}
@@ -784,6 +784,17 @@ export function GameRoomView({
             topRightSlot={canvasThumbsSlot}
             boardMessages={boardMessages}
           />
+          {room.status === 'drawing' && me?.hasGuessedThisTurn && secretWord && (
+            <div className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-patra/30 bg-white/95 px-3 py-2 text-center shadow-sm" role="status">
+              <Check className="h-4 w-4 shrink-0 text-patra-deep" />
+              <span className="text-xs font-bold text-ink sm:text-sm">You guessed it: <strong>{secretWord.word}</strong></span>
+            </div>
+          )}
+          {room.status === 'round_end' && room.correctGuessCount === 0 && room.lastRevealedWord && (
+            <div className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-haldi/50 bg-white/95 px-3 py-2 text-center shadow-sm" role="status">
+              <span className="text-xs font-bold text-ink sm:text-sm">Nobody guessed it. The word was: <strong>{room.lastRevealedWord}</strong></span>
+            </div>
+          )}
           <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 h-40" aria-hidden="true">
             {floatingReactions.map((r) => {
               const left = 8 + (r.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0) % 72);

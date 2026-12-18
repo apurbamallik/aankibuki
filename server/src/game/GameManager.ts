@@ -20,10 +20,12 @@ import {
 } from '../types.js';
 import {
   canonicalKey,
+  countWordCharacters,
   isGuessClose,
   isGuessExactMatch,
   isProfaneOrInvalid,
   maskSecretWord,
+  MAX_WORD_CHARACTERS,
   normalizeText,
 } from '../utils/wordNormalize.js';
 import { WordSelector } from '../word-engine/wordSelector.js';
@@ -101,6 +103,7 @@ export interface RoomRuntime {
   pendingComboSources: Map<string, WordEntry[]>;
   revealedIndices: Set<number>;
   hintRevealTimes: number[];
+  mixedLongWordChanceUsed: boolean;
   usedWordIds: Set<string>;
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
@@ -321,6 +324,7 @@ export class GameManager {
       drawingLikeCount: room.drawingLikeCount,
       drawingDislikeCount: room.drawingDislikeCount,
       lastRevealedWord: room.lastRevealedWord,
+      correctGuessCount: room.correctGuessOrder.length,
     };
   }
 
@@ -400,7 +404,9 @@ export class GameManager {
     const roomCode = this.generateUniqueRoomCode();
     const parsedSettings = RoomSettingsSchema.parse({
       ...(params.settings ?? {}),
-      customWords: (params.settings?.customWords ?? []).filter((w) => w.trim().length >= 2 && !isProfaneOrInvalid(w)),
+      customWords: (params.settings?.customWords ?? []).filter(
+        (word) => countWordCharacters(word) >= 2 && !isProfaneOrInvalid(word),
+      ),
     });
 
     const hostPlayer: RoomPlayer = {
@@ -445,6 +451,7 @@ export class GameManager {
       pendingComboSources: new Map(),
       revealedIndices: new Set<number>(),
       hintRevealTimes: [],
+      mixedLongWordChanceUsed: false,
       usedWordIds: new Set<string>(),
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
@@ -745,7 +752,7 @@ export class GameManager {
       patch.customWords !== undefined
         ? patch.customWords
             .map((w) => w.trim())
-            .filter((w) => w.length >= 2 && !isProfaneOrInvalid(w))
+            .filter((word) => countWordCharacters(word) >= 2 && !isProfaneOrInvalid(word))
         : ctx.room.settings.customWords;
 
     const merged = RoomSettingsSchema.safeParse({
@@ -826,6 +833,7 @@ export class GameManager {
     room.turnOrder = activePlayers.map((p) => p.playerId);
     room.usedWordIds.clear();
     room.usedCanonicalKeys.clear();
+    room.mixedLongWordChanceUsed = false;
     room.canvasHistory = [];
     room.lastRevealedWord = null;
 
@@ -916,6 +924,12 @@ export class GameManager {
     // Select N word choices via WordSelector (Room + Player + Global non-repeat engine!)
     const playerIds = room.players.filter((p) => !p.isSpectator).map((p) => p.playerId);
     const isCombo = room.settings.gameMode === 'combination';
+    const rareLongWordOpportunity =
+      room.settings.difficulty === 'mixed' &&
+      room.currentRound === room.totalRounds &&
+      !room.mixedLongWordChanceUsed;
+    if (rareLongWordOpportunity) room.mixedLongWordChanceUsed = true;
+    const offerRareLongCombo = isCombo && rareLongWordOpportunity && Math.random() < 0.08;
     const { choices: rawChoices } = this.selector.selectWordChoices({
       roomId: room.roomId,
       count: isCombo ? room.settings.wordChoices * 2 : room.settings.wordChoices,
@@ -923,15 +937,32 @@ export class GameManager {
       usedWordIds: room.usedWordIds,
       usedCanonicalKeys: room.usedCanonicalKeys,
       playerIds,
+      allowRareLongWord: !isCombo && rareLongWordOpportunity,
     });
 
     const comboSources = new Map<string, WordEntry[]>();
     let choices: WordEntry[] = rawChoices;
     if (isCombo && rawChoices.length >= 2) {
       const paired: WordEntry[] = [];
-      for (let i = 0; i + 1 < rawChoices.length && paired.length < room.settings.wordChoices; i += 2) {
+      const pairedIndexes = new Set<number>();
+      let longComboOffered = false;
+      for (let i = 0; i < rawChoices.length && paired.length < room.settings.wordChoices; i++) {
+        if (pairedIndexes.has(i)) continue;
         const a = rawChoices[i]!;
-        const b = rawChoices[i + 1]!;
+        let partnerIndex = -1;
+        for (let j = i + 1; j < rawChoices.length; j++) {
+          if (pairedIndexes.has(j)) continue;
+          const isLongCombo = countWordCharacters(`${a.canonicalWord} ${rawChoices[j]!.canonicalWord}`) > MAX_WORD_CHARACTERS;
+          const mayOfferLongCombo = room.settings.difficulty === 'hard' || (offerRareLongCombo && !longComboOffered);
+          if (isLongCombo && !mayOfferLongCombo) continue;
+          partnerIndex = j;
+          if (isLongCombo) longComboOffered = true;
+          break;
+        }
+        if (partnerIndex < 0) continue;
+        const b = rawChoices[partnerIndex]!;
+        pairedIndexes.add(i);
+        pairedIndexes.add(partnerIndex);
         const comboWord = `${a.canonicalWord} + ${b.canonicalWord}`;
         const comboId = `${a.wordId}+${b.wordId}`;
         paired.push({
@@ -944,11 +975,14 @@ export class GameManager {
             `${b.canonicalWord} ${a.canonicalWord}`,
             `${b.canonicalWord} + ${a.canonicalWord}`,
           ],
-          difficulty: a.difficulty === 'hard' || b.difficulty === 'hard' ? 'hard' : 'medium',
+          difficulty:
+            countWordCharacters(comboWord) > MAX_WORD_CHARACTERS || a.difficulty === 'hard' || b.difficulty === 'hard'
+              ? 'hard'
+              : 'medium',
         });
         comboSources.set(comboId, [a, b]);
       }
-      if (paired.length > 0) choices = paired;
+      choices = paired;
     }
 
     if (choices.length === 0) {
@@ -1117,22 +1151,37 @@ export class GameManager {
   private revealOneHintLetter(room: RoomRuntime): void {
     if (!room.secretWord || room.settings.gameMode === 'hidden' || room.settings.hintCount <= 0) return;
     const chars = [...room.secretWord.canonicalWord];
-    const nonSpaceCount = chars.filter((c) => c !== ' ' && c !== '-' && c !== "'" && c !== '+').length;
-    if (nonSpaceCount <= 2) return;
-
-    const maxRevealed = Math.max(1, Math.min(room.settings.hintCount, nonSpaceCount - 2));
-    if (room.revealedIndices.size >= maxRevealed) return;
-
-    const unrevealed: number[] = [];
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i];
-      if (ch && ch !== ' ' && ch !== '-' && ch !== "'" && ch !== '+' && !room.revealedIndices.has(i)) {
-        unrevealed.push(i);
+    const wordGroups: number[][] = [];
+    let currentWord: number[] = [];
+    for (let index = 0; index < chars.length; index++) {
+      if (/[\p{L}\p{N}]/u.test(chars[index] ?? '')) {
+        currentWord.push(index);
+      } else if (currentWord.length > 0) {
+        wordGroups.push(currentWord);
+        currentWord = [];
       }
     }
-    if (unrevealed.length === 0) return;
+    if (currentWord.length > 0) wordGroups.push(currentWord);
 
-    const pick = unrevealed[Math.floor(Math.random() * unrevealed.length)];
+    const totalLetters = wordGroups.reduce((total, group) => total + group.length, 0);
+    if (totalLetters <= 2) return;
+
+    const maxRevealed = Math.max(1, Math.min(room.settings.hintCount, totalLetters - 2));
+    if (room.revealedIndices.size >= maxRevealed) return;
+
+    const candidates = wordGroups
+      .map((indices) => ({
+        indices: indices.filter((index) => !room.revealedIndices.has(index)),
+        revealedCount: indices.filter((index) => room.revealedIndices.has(index)).length,
+      }))
+      .filter((group) => group.indices.length > 0);
+    if (candidates.length === 0) return;
+
+    // Distribute hints across words before revealing a second letter in any one word.
+    const leastRevealed = Math.min(...candidates.map((group) => group.revealedCount));
+    const leastRevealedGroups = candidates.filter((group) => group.revealedCount === leastRevealed);
+    const selectedGroup = leastRevealedGroups[Math.floor(Math.random() * leastRevealedGroups.length)];
+    const pick = selectedGroup?.indices[Math.floor(Math.random() * (selectedGroup.indices.length || 1))];
     if (pick !== undefined) {
       room.revealedIndices.add(pick);
       const masked = maskSecretWord(room.secretWord.canonicalWord, room.revealedIndices);
@@ -1167,6 +1216,7 @@ export class GameManager {
     this.emitRoomEvent(room.roomId, 'round_ended', {
       word: revealed,
       reason,
+      correctGuessCount: room.correctGuessOrder.length,
       roundScores,
       players: room.players.map((p) => ({ ...p })),
     });
@@ -1410,6 +1460,12 @@ export class GameManager {
         if (isGuessExactMatch(text, secret.canonicalWord, secret.alternatives)) {
           player.hasGuessedThisTurn = true;
           player.correctGuesses += 1;
+          this.io?.to(socketId).emit('guessed_word_reveal', {
+            word: secret.canonicalWord,
+            alternatives: secret.alternatives,
+            category: secret.category,
+            difficulty: secret.difficulty,
+          });
           const rankIdx = room.correctGuessOrder.length;
           room.correctGuessOrder.push(player.playerId);
 

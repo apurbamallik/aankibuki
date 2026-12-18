@@ -69,10 +69,14 @@ export function LobbyView({
     }
   };
 
+  const countWordLetters = (word: string) => [...word].filter((character) => /[\p{L}\p{N}]/u.test(character)).length;
   const customParsed = customDraft
     .split(/[\n,]+/)
     .map((w) => w.trim())
-    .filter((w) => w.length >= 1 && w.length <= 32);
+    .filter((word) => countWordLetters(word) >= 2 && countWordLetters(word) <= 42);
+  const customTooLongCount = customDraft
+    .split(/[\n,]+/)
+    .filter((word) => countWordLetters(word.trim()) > 15).length;
 
   const applyCustom = () => {
     if (!isHost) return;
@@ -344,10 +348,15 @@ export function LobbyView({
               maxLength={20000}
               className="field !py-1.5 resize-y text-xs disabled:opacity-75"
               value={isHost ? customDraft : s.customWords.join(', ')}
-              placeholder="Minimum of 10 words. 1-32 characters per word! 20000 characters maximum. Separated by a , (comma)"
+              placeholder="Minimum of 10 words. Long words are Hard-only and rare in Mixed. Separate with commas."
               onChange={(e) => setCustomDraft(e.target.value)}
               onBlur={applyCustom}
             />
+            {isHost && customTooLongCount > 0 && (
+              <p className="text-[11px] font-bold text-alta-deep">
+                {customTooLongCount} long word{customTooLongCount === 1 ? '' : 's'} will be Hard-only and rarely appear in Mixed.
+              </p>
+            )}
             {isHost && s.useCustomWordsOnly && customParsed.length < 10 && (
               <p className="text-[11px] font-bold text-alta-deep">
                 Tip: Enter at least 10 comma-separated words ({customParsed.length}/10 added).

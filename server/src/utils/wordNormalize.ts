@@ -15,6 +15,11 @@ const BLOCKED_SUBSTRINGS = [
 
 const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
 const VALID_BANGLISH_RE = /^[a-zA-Z0-9\s'&.-]{2,42}$/;
+export const MAX_WORD_CHARACTERS = 15;
+
+export function countWordCharacters(raw: string): number {
+  return [...raw].filter((character) => /[\p{L}\p{N}]/u.test(character)).length;
+}
 
 export function normalizeText(raw: string): string {
   return raw

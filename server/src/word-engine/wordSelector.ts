@@ -1,8 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { DataStore, dataStore as defaultStore } from '../repositories/dataStore.js';
 import { RoomSettings, WordCategory, WordEntry } from '../types.js';
-import { canonicalKey, isProfaneOrInvalid } from '../utils/wordNormalize.js';
-import { expandAlternatives } from './wordValidator.js';
+import { canonicalKey, countWordCharacters, isProfaneOrInvalid, MAX_WORD_CHARACTERS } from '../utils/wordNormalize.js';
+import { expandAlternatives, inferDifficulty } from './wordValidator.js';
 
 export interface WordSelectionInput {
   roomId: string;
@@ -11,6 +11,24 @@ export interface WordSelectionInput {
   usedWordIds: ReadonlySet<string>;
   usedCanonicalKeys: ReadonlySet<string>;
   playerIds: string[];
+  allowRareLongWord?: boolean;
+}
+
+const RARE_LONG_WORD_CHANCE = 0.08;
+
+function maybeOfferRareLongWord(
+  choices: WordEntry[],
+  longWords: WordEntry[],
+  allowed: boolean,
+): WordEntry[] {
+  if (!allowed || choices.length === 0 || longWords.length === 0 || Math.random() >= RARE_LONG_WORD_CHANCE) {
+    return choices;
+  }
+  const longWord = fisherYatesSample(longWords, 1)[0];
+  if (!longWord) return choices;
+  const output = [...choices];
+  output[Math.floor(Math.random() * output.length)] = longWord;
+  return output;
 }
 
 export interface WordSelectionOutput {
@@ -42,7 +60,11 @@ function buildCustomWordEntries(
 
   for (const raw of customWords) {
     const trimmed = raw.trim();
-    if (!trimmed || isProfaneOrInvalid(trimmed) || store.isTermBanned(trimmed)) continue;
+    if (
+      !trimmed ||
+      isProfaneOrInvalid(trimmed) ||
+      store.isTermBanned(trimmed)
+    ) continue;
     const key = canonicalKey(trimmed);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -53,7 +75,7 @@ function buildCustomWordEntries(
       canonicalKey: key,
       alternatives: expandAlternatives(trimmed),
       category: 'Bengali Culture',
-      difficulty: 'medium',
+      difficulty: inferDifficulty(trimmed),
       region: 'Both',
       source: 'custom',
       approvalStatus: 'approved',
@@ -81,30 +103,48 @@ export class WordSelector {
 
     const customPool = buildCustomWordEntries(input.settings.customWords, this.store).filter(isUnusedInRoom);
 
-    if (input.settings.useCustomWordsOnly && input.settings.customWords.length > 0) {
-      return {
-        choices: fisherYatesSample(customPool, input.count),
-        exhaustedFallbackUsed: false,
-      };
-    }
-
     const baseCategoryPool: WordEntry[] =
       input.settings.categories.length > 0
         ? this.collectFromCategories(input.settings.categories)
         : this.store.getApprovedEnabledWords();
 
-    // Always exclude words already used inside this room
-    const unusedInRoomCategoryPool = baseCategoryPool.filter(isUnusedInRoom);
-
-    const matchesRegion = (w: WordEntry): boolean => {
+    const isLongWord = (word: WordEntry): boolean => countWordCharacters(word.canonicalWord) > MAX_WORD_CHARACTERS;
+    const matchesRegion = (word: WordEntry): boolean => {
       if (input.settings.region === 'Both') return true;
-      return w.region === 'Both' || w.region === input.settings.region;
+      return word.region === 'Both' || word.region === input.settings.region;
     };
-
-    const matchesDifficulty = (w: WordEntry): boolean => {
+    const matchesDifficulty = (word: WordEntry): boolean => {
       if (input.settings.difficulty === 'mixed') return true;
-      return w.difficulty === input.settings.difficulty;
+      const effectiveDifficulty = isLongWord(word) ? 'hard' : word.difficulty;
+      return effectiveDifficulty === input.settings.difficulty;
     };
+    const isNormalPoolWord = (word: WordEntry): boolean =>
+      isLongWord(word) ? input.settings.difficulty === 'hard' : matchesDifficulty(word);
+    const longWordPool = [...customPool, ...baseCategoryPool]
+      .filter((word) => isLongWord(word) && isUnusedInRoom(word) && matchesRegion(word))
+      .filter((word, index, all) => all.findIndex((other) => other.canonicalKey === word.canonicalKey) === index);
+
+    if (input.settings.useCustomWordsOnly && input.settings.customWords.length > 0) {
+      const normalCustom = customPool.filter(
+        isNormalPoolWord,
+      );
+      const choices = fisherYatesSample(normalCustom, input.count);
+      return {
+        choices: maybeOfferRareLongWord(
+          choices,
+          longWordPool,
+          input.settings.difficulty === 'mixed' && Boolean(input.allowRareLongWord),
+        ),
+        exhaustedFallbackUsed: false,
+      };
+    }
+
+    // Always exclude words already used inside this room
+    const unusedInRoomCategoryPool = baseCategoryPool.filter(
+      (word) =>
+        (input.settings.difficulty === 'hard' || !isLongWord(word)) &&
+        isUnusedInRoom(word),
+    );
 
     // Stage 1: strict categories + difficulty + region
     let pool = unusedInRoomCategoryPool.filter((w) => matchesRegion(w) && matchesDifficulty(w));
@@ -125,13 +165,19 @@ export class WordSelector {
     // Mix optional custom words cleanly if present
     if (customPool.length > 0) {
       const seenKeys = new Set(pool.map((w) => w.canonicalKey));
-      const uniqueCustom = customPool.filter((cw) => !seenKeys.has(cw.canonicalKey));
+      const uniqueCustom = customPool.filter(
+        (word) =>
+          isNormalPoolWord(word) &&
+          !seenKeys.has(word.canonicalKey),
+      );
       pool = [...uniqueCustom, ...pool];
     }
 
     // Stage 4: exhaustion safety fallback across ALL approved categories (still NEVER repeating in room!)
     if (pool.length < input.count && (input.settings.allowCategoryFallback || pool.length === 0)) {
-      const allUnused = this.store.getApprovedEnabledWords().filter(isUnusedInRoom);
+      const allUnused = this.store.getApprovedEnabledWords().filter(
+        (word) => isNormalPoolWord(word) && isUnusedInRoom(word),
+      );
       const seen = new Set(pool.map((w) => w.wordId));
       const extra = allUnused.filter((w) => !seen.has(w.wordId));
       pool = [...pool, ...extra];
@@ -213,7 +259,14 @@ export class WordSelector {
       }
     }
 
-    return { choices: selected, exhaustedFallbackUsed };
+    return {
+      choices: maybeOfferRareLongWord(
+        selected,
+        longWordPool,
+        input.settings.difficulty === 'mixed' && Boolean(input.allowRareLongWord),
+      ),
+      exhaustedFallbackUsed,
+    };
   }
 
   markWordUsed(word: WordEntry, roomId: string, playerIds: string[]): void {

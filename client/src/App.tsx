@@ -326,6 +326,15 @@ function MainApp() {
       setSecretWord(payload);
     };
 
+    const onGuessedWordReveal = (payload: {
+      word: string;
+      alternatives: string[];
+      category: string;
+      difficulty: string;
+    }) => {
+      setSecretWord(payload);
+    };
+
     const onDrawingUpdate = (payload: {
       action: 'stroke' | 'undo' | 'clear';
       stroke?: StrokeCommand;
@@ -386,7 +395,7 @@ function MainApp() {
       setRoom((prev) => (prev ? { ...prev, players: payload.players } : prev));
     };
 
-    const onRoundEnded = (payload: { word: string; players: RoomPlayer[]; reason?: string }) => {
+    const onRoundEnded = (payload: { word: string; players: RoomPlayer[]; reason?: string; correctGuessCount: number }) => {
       if (payload.reason === 'timeout') soundEngine.playTimeout();
       else soundEngine.playRoundComplete();
       setSecretWord(null);
@@ -397,6 +406,7 @@ function MainApp() {
               ...prev,
               status: 'round_end',
               lastRevealedWord: payload.word,
+              correctGuessCount: payload.correctGuessCount,
               players: payload.players,
             }
           : prev,
@@ -530,6 +540,7 @@ function MainApp() {
     socket.on('word_choices', onWordChoices);
     socket.on('round_started', onRoundStarted);
     socket.on('drawer_secret_word', onDrawerSecret);
+    socket.on('guessed_word_reveal', onGuessedWordReveal);
     socket.on('drawing_update', onDrawingUpdate);
     socket.on('timer_update', onTimerUpdate);
     socket.on('hint_update', onHintUpdate);
@@ -555,6 +566,7 @@ function MainApp() {
       socket.off('word_choices', onWordChoices);
       socket.off('round_started', onRoundStarted);
       socket.off('drawer_secret_word', onDrawerSecret);
+      socket.off('guessed_word_reveal', onGuessedWordReveal);
       socket.off('drawing_update', onDrawingUpdate);
       socket.off('timer_update', onTimerUpdate);
       socket.off('hint_update', onHintUpdate);
