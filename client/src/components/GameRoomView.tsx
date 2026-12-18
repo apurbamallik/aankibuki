@@ -19,18 +19,14 @@ export interface FloatingReaction {
 function MessageBubble({
   message,
   player,
-  myPlayerId,
 }: {
   message: ChatMessage;
   player?: RoomPlayer;
-  myPlayerId: string;
 }) {
   const isLike = message.type === 'like';
   const isCorrect = message.type === 'correct';
   const isClose = message.type === 'guess_close';
-  const text = isLike && message.targetPlayerId === myPlayerId
-    ? 'liked your drawing'
-    : message.text.startsWith(`${message.nickname} `) && (isLike || isCorrect)
+  const text = message.text.startsWith(`${message.nickname} `) && (isLike || isCorrect)
       ? message.text.slice(message.nickname.length + 1)
       : message.text;
   return (
@@ -120,7 +116,7 @@ function HeaderHintStrip({
       <div className="mt-0.5 flex max-w-full flex-wrap items-end justify-center gap-x-4 gap-y-2">
         {words.map((w, wi) => (
           <span key={wi} className="inline-flex max-w-full flex-col items-center gap-0.5">
-            {groups[wi] != null && <span className="text-[11px] font-extrabold text-haldi sm:text-xs" aria-hidden="true">{groups[wi]}</span>}
+            {groups[wi] != null && <span className="hint-length text-[11px] font-extrabold text-haldi sm:text-xs" aria-hidden="true">{groups[wi]}</span>}
             <span className="inline-flex max-w-full flex-wrap items-baseline justify-center gap-0.5 font-mono text-base font-extrabold sm:text-xl">
             {w.split(/\s/).filter(Boolean).map((ch, i) => (
               <span
@@ -167,6 +163,7 @@ export function GameRoomView({
   const [ratedTurn, setRatedTurn] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
   const [viewport, setViewport] = useState({ height: 0, top: 0 });
+  const [showBoardMessages, setShowBoardMessages] = useState(false);
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
 
@@ -187,6 +184,13 @@ export function GameRoomView({
   useEffect(() => {
     if (desktopChatRef.current) desktopChatRef.current.scrollTop = desktopChatRef.current.scrollHeight;
     if (mobileChatRef.current) mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
+  }, [chatMessages.length]);
+
+  useEffect(() => {
+    if (!chatMessages.length) return;
+    setShowBoardMessages(true);
+    const timer = window.setTimeout(() => setShowBoardMessages(false), 4500);
+    return () => window.clearTimeout(timer);
   }, [chatMessages.length]);
 
   useEffect(() => {
@@ -396,8 +400,9 @@ export function GameRoomView({
     <ol className={`scroll-thin space-y-1 overflow-y-auto ${compact ? 'max-h-[34dvh]' : 'max-h-[70dvh]'}`}>
       {ranked.map((p, idx) => {
         const isMe = p.playerId === myPlayerId;
+        const isDrawingNow = p.playerId === room.currentDrawerId && (room.status === 'drawing' || room.status === 'picking');
         const rowCls = p.hasGuessedThisTurn
-          ? 'bg-[#6ED34B] text-[#0D2B10]'
+          ? 'bg-patra/10 text-ink'
           : idx % 2 === 0
             ? 'bg-surface2'
             : 'bg-surface';
@@ -422,7 +427,12 @@ export function GameRoomView({
               {p.hasGuessedThisTurn && (
                 <Check className="h-3.5 w-3.5 text-[#0D5B1C]" aria-label="Guessed" />
               )}
-              <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
+              <span
+                className={`inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
+                title={isDrawingNow ? 'Drawing now' : p.hasGuessedThisTurn ? 'Guessed correctly' : undefined}
+              >
+                <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
+              </span>
             </div>
           </li>
         );
@@ -464,7 +474,7 @@ export function GameRoomView({
         }
         return (
           <div key={m.id} className="px-2 py-2">
-            <MessageBubble message={m} player={room.players.find((p) => p.playerId === m.playerId)} myPlayerId={myPlayerId} />
+            <MessageBubble message={m} player={room.players.find((p) => p.playerId === m.playerId)} />
           </div>
         );
       })}
@@ -488,8 +498,9 @@ export function GameRoomView({
           aria-label="Your guess"
           aria-describedby="guess-character-count"
           autoComplete="off"
+          enterKeyHint="send"
         />
-        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length}</span>
+        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length || ''}</span>
         <button
           type="submit"
           onMouseDown={(e) => e.preventDefault()}
@@ -527,6 +538,13 @@ export function GameRoomView({
       </button>
     </>
   ) : null;
+
+  const boardMessages = showBoardMessages && room.status === 'drawing' && !mobileTyping
+    ? chatMessages.filter((m) => m.type !== 'system').slice(-2).map((m) => (
+      <span key={m.id} className="max-w-full truncate rounded-full bg-[#e8e8e8]/95 px-2.5 py-1 text-[11px] font-semibold text-[#333] shadow-sm">
+        {m.type === 'like' ? '👍 ' : ''}{m.playerId === myPlayerId ? 'You' : m.nickname}: {m.text}
+      </span>
+    )) : null;
 
   return (
     <div
@@ -629,6 +647,7 @@ export function GameRoomView({
             onClear={onClearCanvas}
             overlay={canvasOverlay}
             topRightSlot={canvasThumbsSlot}
+            boardMessages={boardMessages}
           />
           <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 h-40" aria-hidden="true">
             {floatingReactions.map((r) => {

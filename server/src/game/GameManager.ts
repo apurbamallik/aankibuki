@@ -1430,7 +1430,7 @@ export class GameManager {
             id: uuidv4(),
             playerId: player.playerId,
             nickname: player.nickname,
-            text: `${player.nickname} liked ${drawer.nickname}'s drawing`,
+            text: `${player.nickname} liked the drawing`,
             type: 'like',
             targetPlayerId: drawer.playerId,
             createdAt: Date.now(),

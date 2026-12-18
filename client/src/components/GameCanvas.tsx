@@ -39,6 +39,7 @@ interface GameCanvasProps {
   overlay?: ReactNode;
   /** Optional reaction buttons positioned inside top-right corner of board. */
   topRightSlot?: ReactNode;
+  boardMessages?: ReactNode;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -172,6 +173,7 @@ export function GameCanvas({
   onClear,
   overlay,
   topRightSlot,
+  boardMessages,
 }: GameCanvasProps) {
   const [prefs] = useGamePreferences();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -383,7 +385,7 @@ export function GameCanvas({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={`relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'md:min-h-[380px]' : ''}`}>
+      <div className={`drawing-board-frame relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'md:min-h-[380px]' : ''}`}>
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -398,6 +400,11 @@ export function GameCanvas({
         {!overlay && topRightSlot && (
           <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
             {topRightSlot}
+          </div>
+        )}
+        {!overlay && boardMessages && (
+          <div className="pointer-events-none absolute bottom-2 right-2 z-10 hidden max-w-[70%] flex-col items-end gap-1 sm:hidden" aria-hidden="true">
+            {boardMessages}
           </div>
         )}
         {!canDraw && !overlay && (
@@ -416,7 +423,7 @@ export function GameCanvas({
 
       {/* Bottom Drawing Controls Toolbar (ergonomically below canvas near hand/thumb on desktop & mobile) */}
       {canDraw && (
-        <div className="panel flex flex-col gap-2 p-2 sm:p-2.5">
+        <div className="drawing-toolbar panel flex flex-col gap-2 p-2 sm:p-2.5">
           {/* Palette strip */}
           <div className="scroll-thin flex items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:justify-center sm:gap-1" role="group" aria-label="Colours">
             {PALETTE_COLORS.map((c) => (
