@@ -54,6 +54,7 @@ const DrawingLikeSchema = new Schema(
     roomId: { type: String, required: true, index: true },
     roomCode: { type: String, required: true, index: true },
     round: { type: Number, required: true },
+    turnIndex: { type: Number, default: 0, index: true },
     drawerPlayerId: { type: String, default: null },
     playerId: { type: String, required: true },
     nickname: { type: String, required: true },

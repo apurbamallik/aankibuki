@@ -28,6 +28,15 @@ const JoinRoomSchema = z.object({
   asSpectator: z.boolean().optional(),
 });
 
+const DrawingLikeContextSchema = z.object({
+  roomId: z.string().max(64).optional(),
+  roomCode: z.string().max(12).optional(),
+  playerId: z.string().max(64).optional(),
+  drawerPlayerId: z.string().max(64).nullable().optional(),
+  round: z.number().int().nonnegative().optional(),
+  turnIndex: z.number().int().nonnegative().optional(),
+}).partial();
+
 const PlayPublicSchema = z.object({
   playerId: z.string().max(64).optional(),
   nickname: z.string().min(1).max(32),
@@ -334,8 +343,13 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
     socket.on('submit_guess', handleChatOrGuess);
     socket.on('send_chat_message', handleChatOrGuess);
 
-    socket.on('like_drawing', async (_raw: unknown, ack?: unknown) => {
-      replyAck(ack, await gameManager.likeDrawing(socket.id));
+    socket.on('like_drawing', async (raw: unknown, ack?: unknown) => {
+      const details = DrawingLikeContextSchema.safeParse(raw ?? {});
+      if (!details.success) {
+        replyAck(ack, { ok: false, error: 'Invalid like details' });
+        return;
+      }
+      replyAck(ack, await gameManager.likeDrawing(socket.id, details.data));
     });
 
     socket.on('send_reaction', async (raw: unknown, ack?: unknown) => {
@@ -344,7 +358,12 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
           ? raw.emoji
           : '';
       if (emoji === '👍') {
-        replyAck(ack, await gameManager.likeDrawing(socket.id));
+        const details = DrawingLikeContextSchema.safeParse(raw ?? {});
+        if (!details.success) {
+          replyAck(ack, { ok: false, error: 'Invalid like details' });
+          return;
+        }
+        replyAck(ack, await gameManager.likeDrawing(socket.id, details.data));
         return;
       }
       const ok = Boolean(emoji) && gameManager.sendReaction(socket.id, emoji);

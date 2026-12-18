@@ -705,26 +705,33 @@ function MainApp() {
         });
       }}
       onLikeDrawing={(onResult) => {
-        const finish = (response?: { ok?: boolean; message?: ChatMessage }) => {
+        const likeDetails = {
+          roomId: room.roomId,
+          roomCode: room.roomCode,
+          playerId: myPlayerId,
+          drawerPlayerId: room.currentDrawerId,
+          round: room.currentRound,
+          turnIndex: room.turnIndex,
+        };
+        const finish = (response?: { ok?: boolean; error?: string; message?: ChatMessage }) => {
           if (response?.message) {
             localSqlite.enqueueChat(room.roomCode, response.message);
             setChatMessages((prev) => prev.some((message) => message.id === response.message!.id)
               ? prev
               : [...prev.slice(-149), response.message!]);
           }
-          onResult(response?.ok === true);
+          onResult(response?.ok === true, response?.error);
         };
-        // Use the shared reaction event first; its 👍 path is handled by the
-        // server's same idempotent like logic. Fall back to the legacy event
-        // for servers that don't acknowledge the shared event yet.
-        socket.timeout(8000).emit('send_reaction', { emoji: '👍' },
-          (error: Error | null, response: { ok?: boolean; message?: ChatMessage } | undefined) => {
+        // Send authoritative room/turn/player context so the multiplayer
+        // server can validate and persist this rating for the active drawer.
+        socket.timeout(12000).emit('like_drawing', likeDetails,
+          (error: Error | null, response: { ok?: boolean; error?: string; message?: ChatMessage } | undefined) => {
             if (!error && response?.ok) {
               finish(response);
               return;
             }
-            socket.timeout(8000).emit('like_drawing', {},
-              (retryError: Error | null, retryResponse: { ok?: boolean; message?: ChatMessage } | undefined) => {
+            socket.timeout(12000).emit('send_reaction', { ...likeDetails, emoji: '👍' },
+              (retryError: Error | null, retryResponse: { ok?: boolean; error?: string; message?: ChatMessage } | undefined) => {
                 finish(retryError ? undefined : retryResponse);
               });
           });

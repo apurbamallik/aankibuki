@@ -1442,11 +1442,20 @@ export class GameManager {
     return { ok: true, result: 'chat' };
   }
 
-  async likeDrawing(socketId: string): Promise<{ ok: boolean; error?: string; message?: ChatMessage }> {
+  async likeDrawing(
+    socketId: string,
+    details?: { roomId?: string; roomCode?: string; playerId?: string; drawerPlayerId?: string | null; round?: number; turnIndex?: number },
+  ): Promise<{ ok: boolean; error?: string; message?: ChatMessage }> {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'You are not in a room' };
     const { room, player } = ctx;
     if (!this.io) return { ok: false, error: 'Realtime server is unavailable' };
+    if (details?.roomId && details.roomId !== room.roomId) return { ok: false, error: 'Room changed. Please retry the like.' };
+    if (details?.roomCode && details.roomCode.toUpperCase() !== room.roomCode) return { ok: false, error: 'Room changed. Please retry the like.' };
+    if (details?.playerId && details.playerId !== player.playerId) return { ok: false, error: 'Player session changed. Please rejoin the room.' };
+    if (details?.drawerPlayerId !== undefined && details.drawerPlayerId !== room.currentDrawerId) return { ok: false, error: 'The drawing turn changed. Please retry.' };
+    if (details?.round !== undefined && details.round !== room.currentRound) return { ok: false, error: 'The round changed. Please retry.' };
+    if (details?.turnIndex !== undefined && details.turnIndex !== room.turnIndex) return { ok: false, error: 'The drawing turn changed. Please retry.' };
     if (room.status !== 'drawing') return { ok: false, error: 'Likes are only available while someone is drawing' };
     if (player.isSpectator) return { ok: false, error: 'Spectators cannot like drawings' };
     if (player.playerId === room.currentDrawerId) return { ok: false, error: 'You cannot like your own drawing' };
@@ -1477,6 +1486,7 @@ export class GameManager {
           roomId: room.roomId,
           roomCode: room.roomCode,
           round: room.currentRound,
+          turnIndex: room.turnIndex,
           drawerPlayerId: drawer?.playerId ?? null,
           playerId: player.playerId,
           nickname: player.nickname,
