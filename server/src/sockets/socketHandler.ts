@@ -334,17 +334,17 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
     socket.on('submit_guess', handleChatOrGuess);
     socket.on('send_chat_message', handleChatOrGuess);
 
-    socket.on('like_drawing', (_raw: unknown, ack?: unknown) => {
-      replyAck(ack, gameManager.likeDrawing(socket.id));
+    socket.on('like_drawing', async (_raw: unknown, ack?: unknown) => {
+      replyAck(ack, await gameManager.likeDrawing(socket.id));
     });
 
-    socket.on('send_reaction', (raw: unknown, ack?: unknown) => {
+    socket.on('send_reaction', async (raw: unknown, ack?: unknown) => {
       const emoji =
         typeof raw === 'object' && raw !== null && 'emoji' in raw && typeof raw.emoji === 'string'
           ? raw.emoji
           : '';
       if (emoji === '👍') {
-        replyAck(ack, gameManager.likeDrawing(socket.id));
+        replyAck(ack, await gameManager.likeDrawing(socket.id));
         return;
       }
       const ok = Boolean(emoji) && gameManager.sendReaction(socket.id, emoji);

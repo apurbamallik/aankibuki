@@ -1442,7 +1442,7 @@ export class GameManager {
     return { ok: true, result: 'chat' };
   }
 
-  likeDrawing(socketId: string): { ok: boolean; error?: string; message?: ChatMessage } {
+  async likeDrawing(socketId: string): Promise<{ ok: boolean; error?: string; message?: ChatMessage }> {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'You are not in a room' };
     const { room, player } = ctx;
@@ -1468,18 +1468,23 @@ export class GameManager {
     room.drawingLikeMessages.set(player.playerId, likeMessage);
 
     if (isMongoReady()) {
-      void DrawingLikeModel.create({
-        id: likeMessage.id,
-        roomId: room.roomId,
-        roomCode: room.roomCode,
-        round: room.currentRound,
-        drawerPlayerId: drawer?.playerId ?? null,
-        playerId: player.playerId,
-        nickname: player.nickname,
-        createdAt: new Date(likeMessage.createdAt),
-      }).catch((error: unknown) => {
+      try {
+        // Persist the rating before broadcasting it so the online database
+        // records every accepted like. Memory remains the fallback if Mongo
+        // is unavailable or temporarily rejects the write.
+        await DrawingLikeModel.create({
+          id: likeMessage.id,
+          roomId: room.roomId,
+          roomCode: room.roomCode,
+          round: room.currentRound,
+          drawerPlayerId: drawer?.playerId ?? null,
+          playerId: player.playerId,
+          nickname: player.nickname,
+          createdAt: new Date(likeMessage.createdAt),
+        });
+      } catch (error: unknown) {
         console.warn('[DrawingLike] Could not persist like event:', error);
-      });
+      }
     }
 
     if (drawer) {
