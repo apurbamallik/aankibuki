@@ -280,13 +280,12 @@ export function GameRoomView({
     });
   };
 
-  const inputDisabled = isDrawer && room.status === 'drawing';
   const countGuessCharacters = (value: string) => [...value].filter((character) => !/[\s{}]/u.test(character)).length;
   const guessCharacterCount = countGuessCharacters(input);
   const placeholder = me?.isSpectator
     ? 'Spectators can chat…'
     : isDrawer
-      ? "You're drawing"
+      ? 'Chat while drawing…'
       : me?.hasGuessedThisTurn
         ? 'You got it! Chat here…'
         : 'Type your guess here…';
@@ -578,7 +577,6 @@ export function GameRoomView({
           className="min-h-8 min-w-0 flex-1 bg-transparent py-1 text-base font-semibold text-ink outline-none placeholder:text-muted/70"
           value={input}
           maxLength={120}
-          disabled={inputDisabled}
           placeholder={placeholder}
           onChange={(e) => {
             const next = e.target.value;
@@ -589,7 +587,7 @@ export function GameRoomView({
             if (window.matchMedia('(max-width: 1023px)').matches) setMobileTyping(true);
           }}
           onBlur={() => setMobileTyping(false)}
-          aria-label="Your guess"
+          aria-label={isDrawer ? 'Chat message' : 'Your guess or chat message'}
           aria-describedby="guess-character-count"
           autoComplete="off"
           enterKeyHint="send"
@@ -598,9 +596,9 @@ export function GameRoomView({
         <button
           type="submit"
           onMouseDown={(e) => e.preventDefault()}
-          disabled={inputDisabled || !input.trim() || sendingMessage}
+          disabled={!input.trim() || sendingMessage}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2F6FD6] text-white shadow-sm transition hover:bg-[#255bb5] active:scale-95 disabled:opacity-40"
-          aria-label="Send guess"
+          aria-label={isDrawer ? 'Send chat message' : 'Send guess or chat message'}
         >
           <Send className="h-4 w-4" />
         </button>
