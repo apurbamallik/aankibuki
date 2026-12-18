@@ -111,19 +111,6 @@
 .hero-artwork {
   filter: saturate(0.8);
 }
-.hero-hover-target {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 220ms cubic-bezier(.2,.8,.2,1), filter 220ms ease;
-}
-.hero-hover-target:hover {
-  transform: translateY(-5px) scale(1.035);
-  filter: drop-shadow(0 4px 5px rgb(20 33 61 / .18));
-}
-.hero-hover-target--boy:hover { transform: translateY(-6px) rotate(-1deg) scale(1.035); }
-.hero-hover-target--girl:hover { transform: translateY(-6px) rotate(1deg) scale(1.035); }
-.hero-hover-target--spark:hover { transform: scale(1.2) rotate(10deg); }
-
 @media (min-width: 768px) {
   /* Leave enough viewport height for the drawing controls to stay visible. */
   .game-board-area .drawing-board-frame {

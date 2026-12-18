@@ -176,22 +176,18 @@ function Kid({ skin, hair, top, girl = false }: { skin: string; hair: string; to
 
 function Marigold({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <g className="hero-hover-target">
-      <g transform={`translate(${x} ${y}) scale(${s})`} {...S} strokeWidth={2.5}>
-        {Array.from({ length: 8 }).map((_, i) => <ellipse key={i} cx="0" cy="-11" rx="6" ry="10" fill={i % 2 ? '#FF9F1C' : '#FFB84D'} transform={`rotate(${i * 45})`} />)}
-        <circle r="6" fill="#E0561B" />
-      </g>
+    <g transform={`translate(${x} ${y}) scale(${s})`} {...S} strokeWidth={2.5}>
+      {Array.from({ length: 8 }).map((_, i) => <ellipse key={i} cx="0" cy="-11" rx="6" ry="10" fill={i % 2 ? '#FF9F1C' : '#FFB84D'} transform={`rotate(${i * 45})`} />)}
+      <circle r="6" fill="#E0561B" />
     </g>
   );
 }
 
 function Spark({ x, y, d = 0 }: { x: number; y: number; d?: number }) {
   return (
-      <g className="hero-hover-target hero-hover-target--spark">
-        <g transform={`translate(${x} ${y})`}>
-          <path className="ak-twinkle" style={{ animationDelay: `${d}s` }} d="M0 -10 Q2 -2 10 0 Q2 2 0 10 Q-2 2 -10 0 Q-2 -2 0 -10Z" fill="#FFC83D" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-        </g>
-      </g>
+    <g transform={`translate(${x} ${y})`}>
+      <path className="ak-twinkle" style={{ animationDelay: `${d}s` }} d="M0 -10 Q2 -2 10 0 Q2 2 0 10 Q-2 2 -10 0 Q-2 -2 0 -10Z" fill="#FFC83D" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+    </g>
   );
 }
 
@@ -202,14 +198,12 @@ export function HeroScene({ className = '' }: { className?: string }) {
       <circle cx="326" cy="262" r="256" fill="none" stroke="#F2B01E" strokeWidth="3" strokeDasharray="3 12" strokeLinecap="round" opacity=".7" />
       <circle cx="64" cy="120" r="30" fill="#CFF1EA" /><circle cx="592" cy="404" r="26" fill="#FFD1CF" /><circle cx="606" cy="110" r="16" fill="#E3DDFB" />
 
-      <svg x="330" y="70" width="300" height="190" viewBox="0 0 300 190" overflow="visible" className="hero-hover-target"><Bridge /></svg>
-      <svg x="4" y="76" width="92" height="310" viewBox="0 0 90 310" className="hero-hover-target"><Monument /></svg>
+      <svg x="330" y="70" width="300" height="190" viewBox="0 0 300 190" overflow="visible"><Bridge /></svg>
+      <svg x="4" y="76" width="92" height="310" viewBox="0 0 90 310"><Monument /></svg>
 
       {/* road */}
-      <g className="hero-hover-target">
-        <rect x="0" y="478" width="640" height="70" rx="30" fill="#DCE4F4" />
-        <path d="M0 520 H640" stroke="#FFC83D" strokeWidth="5" strokeDasharray="26 18" />
-      </g>
+      <rect x="0" y="478" width="640" height="70" rx="30" fill="#DCE4F4" />
+      <path d="M0 520 H640" stroke="#FFC83D" strokeWidth="5" strokeDasharray="26 18" />
 
       {/* birds */}
       <g className="ak-fly" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round">
@@ -217,43 +211,35 @@ export function HeroScene({ className = '' }: { className?: string }) {
       </g>
 
       {/* kids */}
-      <g className="hero-hover-target hero-hover-target--boy">
-        <g transform="translate(110 156) scale(1.05)"><g className="ak-bob"><Kid skin="#F5C197" hair="#1B1B2F" top="#E94B4B" />
-          <g {...S}><circle cx="150" cy="148" r="12" fill="#F5C197" /><path d="M156 140 L186 100" stroke="#FFC83D" strokeWidth="9" /><path d="M184 96 l8 -10 l4 10z" fill="#F5C197" /></g>
-        </g></g>
-      </g>
-      <g className="hero-hover-target hero-hover-target--girl">
-        <g transform="translate(372 146) scale(1.05)"><g className="ak-bob" style={{ animationDelay: '.8s' }}><Kid skin="#F2B98A" hair="#1B1B2F" top="#FFC83D" girl />
-          <g {...S}><circle cx="104" cy="128" r="13" fill="#F2B98A" /><path d="M96 124 q8 -6 16 0" strokeWidth="2.5" /></g>
-        </g></g>
-      </g>
+      <g transform="translate(110 156) scale(1.05)"><g className="ak-bob"><Kid skin="#F5C197" hair="#1B1B2F" top="#E94B4B" />
+        <g {...S}><circle cx="150" cy="148" r="12" fill="#F5C197" /><path d="M156 140 L186 100" stroke="#FFC83D" strokeWidth="9" /><path d="M184 96 l8 -10 l4 10z" fill="#F5C197" /></g>
+      </g></g>
+      <g transform="translate(372 146) scale(1.05)"><g className="ak-bob" style={{ animationDelay: '.8s' }}><Kid skin="#F2B98A" hair="#1B1B2F" top="#FFC83D" girl />
+        <g {...S}><circle cx="104" cy="128" r="13" fill="#F2B98A" /><path d="M96 124 q8 -6 16 0" strokeWidth="2.5" /></g>
+      </g></g>
 
       {/* table */}
-      <g className="hero-hover-target" {...S}><rect x="150" y="428" width="430" height="26" rx="12" fill="#E9A04F" /><path d="M170 440 H560" stroke="#C97F33" strokeWidth="3" /></g>
+      <g {...S}><rect x="150" y="428" width="430" height="26" rx="12" fill="#E9A04F" /><path d="M170 440 H560" stroke="#C97F33" strokeWidth="3" /></g>
 
       {/* laptop */}
-      <g className="hero-hover-target">
-        <g {...S} transform="translate(206 326)">
-          <rect x="0" y="0" width="170" height="104" rx="10" fill="#2A3A66" />
-          <rect x="10" y="10" width="150" height="84" rx="4" fill="#fff" strokeWidth="2.5" />
-          <path className="ak-draw" d="M28 72 Q46 22 70 60 T112 38 T142 64" fill="none" stroke="#FF5A5F" strokeWidth="6" />
-          <path d="M-16 112 H186 L172 104 H0Z" fill="#9AA7C4" />
-        </g>
+      <g {...S} transform="translate(206 326)">
+        <rect x="0" y="0" width="170" height="104" rx="10" fill="#2A3A66" />
+        <rect x="10" y="10" width="150" height="84" rx="4" fill="#fff" strokeWidth="2.5" />
+        <path className="ak-draw" d="M28 72 Q46 22 70 60 T112 38 T142 64" fill="none" stroke="#FF5A5F" strokeWidth="6" />
+        <path d="M-16 112 H186 L172 104 H0Z" fill="#9AA7C4" />
       </g>
 
       {/* bulb */}
-      <g className="hero-hover-target">
-        <g transform="translate(322 118)">
-          <circle className="ak-bulb" r="30" fill="#FFE066" opacity=".4" />
-          <g {...S}><circle r="19" fill="#FFE066" /><rect x="-9" y="18" width="18" height="11" rx="3" fill="#9AA7C4" /><path d="M-34 -16 L-48 -24 M34 -16 L48 -24 M0 -36 V-52" stroke="#FFC83D" strokeWidth="5" /></g>
-        </g>
+      <g transform="translate(322 118)">
+        <circle className="ak-bulb" r="30" fill="#FFE066" opacity=".4" />
+        <g {...S}><circle r="19" fill="#FFE066" /><rect x="-9" y="18" width="18" height="11" rx="3" fill="#9AA7C4" /><path d="M-34 -16 L-48 -24 M34 -16 L48 -24 M0 -36 V-52" stroke="#FFC83D" strokeWidth="5" /></g>
       </g>
 
       {/* bottom row */}
-      <svg x="0" y="392" width="262" height="131" viewBox="0 0 260 130" className="hero-hover-target"><TaxiDoodle /></svg>
-      <svg x="266" y="426" width="150" height="102" viewBox="0 0 140 96" className="hero-hover-target"><g className="ak-bob"><Fuchka /></g></svg>
-      <svg x="418" y="432" width="116" height="92" viewBox="0 0 120 96" className="hero-hover-target"><Rosogolla /></svg>
-      <svg x="528" y="424" width="112" height="70" viewBox="0 0 160 100" className="hero-hover-target"><g className="ak-tilt"><Dhak /></g></svg>
+      <svg x="0" y="392" width="262" height="131" viewBox="0 0 260 130"><TaxiDoodle /></svg>
+      <svg x="266" y="426" width="150" height="102" viewBox="0 0 140 96" className="ak-bob"><Fuchka /></svg>
+      <svg x="418" y="432" width="116" height="92" viewBox="0 0 120 96"><Rosogolla /></svg>
+      <svg x="528" y="424" width="112" height="70" viewBox="0 0 160 100" className="ak-tilt"><Dhak /></svg>
 
       <Marigold x={52} y={420} s={0.9} /><Marigold x={596} y={250} s={1.1} /><Marigold x={560} y={330} s={0.7} />
       <Spark x={206} y={150} /><Spark x={560} y={170} d={.8} /><Spark x={120} y={90} d={1.4} /><Spark x={470} y={92} d={.4} />
