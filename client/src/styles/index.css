@@ -118,15 +118,11 @@
 .hero-star--one { left: 24%; top: 12%; }
 .hero-star--two { right: 15%; top: 16%; animation-delay: -1.2s; }
 .hero-flower { right: 2%; top: 61%; width: 8%; transform-origin: 50% 50%; animation: hero-flower-spin 24s linear infinite; }
-.hero-laptop-drawing { position: absolute; z-index: 3; left: 35.1%; top: 56.6%; width: 18.8%; height: 14.8%; overflow: visible; pointer-events: none; }
-.hero-laptop-drawing-line { fill: none; stroke: #f04444; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 520; stroke-dashoffset: 520; animation: hero-laptop-draw 5.5s ease-in-out infinite; }
 @keyframes hero-cloud-traverse { from { translate: -5px 0; } to { translate: 30px 0; } }
 @keyframes hero-star-twinkle { 0%,100% { opacity: .58; scale: .9; } 50% { opacity: 1; scale: 1.16; filter: drop-shadow(0 0 10px rgb(255 200 61 / .95)); } }
 @keyframes hero-flower-spin { to { rotate: 360deg; } }
-@keyframes hero-laptop-draw { 0%,8% { stroke-dashoffset: 520; } 42%,78% { stroke-dashoffset: 0; } 96%,100% { stroke-dashoffset: 520; } }
 @media (prefers-reduced-motion: reduce) {
-  .hero-cloud, .hero-star, .hero-flower, .hero-laptop-drawing-line { animation: none; }
-  .hero-laptop-drawing-line { stroke-dashoffset: 0; }
+  .hero-cloud, .hero-star, .hero-flower { animation: none; }
 }
 @media (min-width: 768px) {
   /* Leave enough viewport height for the drawing controls to stay visible. */

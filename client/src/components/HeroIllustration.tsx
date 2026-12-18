@@ -17,10 +17,6 @@ export function HeroIllustration() {
       <img className="hero-star hero-star--one" src={starPng} alt="" draggable={false} />
       <img className="hero-star hero-star--two" src={starPng} alt="" draggable={false} />
       <img className="hero-flower" src={flowerPng} alt="" draggable={false} />
-      <svg className="hero-laptop-drawing" viewBox="0 0 280 135" aria-hidden="true">
-        <rect x="7" y="7" width="266" height="121" rx="8" fill="#fff" />
-        <path className="hero-laptop-drawing-line" d="M24 88 C44 38 70 36 91 78 S141 112 162 58 S211 34 237 93" />
-      </svg>
     </div>
   );
 }
