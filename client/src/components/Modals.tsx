@@ -1,4 +1,4 @@
-import { Database, Moon, ShieldCheck, Settings, Sun, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
+import { Database, HelpCircle, Keyboard, Moon, RotateCcw, ShieldCheck, Settings, Sun, Trash2, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import boyCharPng from '../assets/ui/boy-character.png';
 import girlCharPng from '../assets/ui/girl-character.png';
@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { localSqlite, type LocalSqliteStats } from '../db/localSqlite';
 import { api } from '../services/api';
 import { soundEngine } from '../services/sound';
+import { resetHotkeys, useGamePreferences, type HotkeyBindings } from '../utils/gameSettings';
 import { EDITION_PRESETS, type PlayerAvatar } from '../types';
 import { AvatarPicker, generateRandomNickname } from './AvatarPicker';
 import { AvatarSvg } from './AvatarSvg';
@@ -122,7 +123,7 @@ export function WordPacksModal({ open, onClose }: { open: boolean; onClose: () =
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { dark, toggleDark } = useTheme();
-  const [sfx, setSfx] = useState(soundEngine.isEnabled());
+  const [prefs, updatePrefs] = useGamePreferences();
   const [sqliteStats, setSqliteStats] = useState<LocalSqliteStats | null>(null);
   const [clearingDb, setClearingDb] = useState(false);
 
@@ -148,57 +149,147 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   };
 
-  const Row = ({ icon, title, hint, on, onToggle }: { icon: ReactNode; title: string; hint: string; on: boolean; onToggle: () => void }) => (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3.5">
-      <div className="flex items-center gap-3">
-        {icon}
-        <div>
-          <p className="font-display text-base font-bold leading-tight">{title}</p>
-          <p className="text-sm text-muted">{hint}</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={title}
-        onClick={onToggle}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-patra' : 'bg-line'}`}
-      >
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
-      </button>
-    </div>
-  );
+  const hotkeyFields: Array<{ key: keyof HotkeyBindings; label: string }> = [
+    { key: 'brush', label: 'Brush' },
+    { key: 'fill', label: 'Fill' },
+    { key: 'undo', label: 'Undo' },
+    { key: 'clear', label: 'Clear' },
+    { key: 'swap', label: 'Swap' },
+  ];
 
   return (
     <Modal open={open} onClose={onClose} title="Settings">
-      <div className="space-y-3">
-        <Row
-          icon={sfx ? <Volume2 className="h-5 w-5 text-patra" /> : <VolumeX className="h-5 w-5 text-muted" />}
-          title="Sound effects"
-          hint="Guess chimes, countdown ticks and the winner fanfare"
-          on={sfx}
-          onToggle={() => {
-            setSfx(!sfx);
-            soundEngine.setEnabled(!sfx);
-          }}
-        />
-        <Row
-          icon={dark ? <Moon className="h-5 w-5 text-haldi" /> : <Sun className="h-5 w-5 text-haldi-deep" />}
-          title="Night mode"
-          hint="Deep indigo dusk instead of pale morning"
-          on={dark}
-          onToggle={toggleDark}
-        />
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3.5">
-          <div className="flex items-center gap-3">
+      <div className="space-y-4">
+        {/* Volume slider */}
+        <div className="rounded-2xl border border-line bg-surface2 p-3.5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-display text-base font-bold">
+              {prefs.volume > 0 ? (
+                <Volume2 className="h-5 w-5 text-patra" />
+              ) : (
+                <VolumeX className="h-5 w-5 text-muted" />
+              )}
+              Volume {prefs.volume}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            aria-label="Master sound volume"
+            value={prefs.volume}
+            onChange={(e) => soundEngine.setVolume(Number(e.target.value))}
+            className="h-2.5 w-full cursor-pointer accent-[#2F6FD6]"
+          />
+        </div>
+
+        {/* Hotkeys */}
+        <div className="rounded-2xl border border-line bg-surface2 p-3.5">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-display text-base font-bold">
+              <Keyboard className="h-5 w-5 text-haldi-deep dark:text-haldi" />
+              Hotkeys
+            </span>
+            <button
+              type="button"
+              onClick={() => resetHotkeys()}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#2F6FD6] px-2.5 py-1 text-xs font-bold text-white transition hover:bg-[#265eb8]"
+            >
+              <RotateCcw className="h-3 w-3" /> Reset
+            </button>
+          </div>
+          <div className="grid grid-cols-5 gap-2">
+            {hotkeyFields.map(({ key, label }) => (
+              <label key={key} className="flex flex-col gap-1 text-center">
+                <span className="text-xs font-bold text-muted">{label}</span>
+                <input
+                  type="text"
+                  maxLength={1}
+                  value={prefs.hotkeys[key]}
+                  aria-label={`${label} hotkey`}
+                  onChange={(e) => {
+                    const ch = e.target.value.trim().toUpperCase().slice(-1);
+                    if (!ch) return;
+                    updatePrefs({ hotkeys: { ...prefs.hotkeys, [key]: ch } });
+                  }}
+                  className="w-full rounded-xl border border-line bg-surface py-1.5 text-center font-mono text-sm font-extrabold uppercase text-ink outline-none focus:border-[#2F6FD6]"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* Miscellaneous (mobile layout & board controls) */}
+        <div className="space-y-2.5 rounded-2xl border border-line bg-surface2 p-3.5">
+          <p className="flex items-center gap-2 font-display text-base font-bold">
+            <HelpCircle className="h-5 w-5 text-[#2F6FD6]" /> Miscellaneous
+          </p>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-muted">Mobile Chat Input Layout</span>
+            <select
+              value={prefs.mobileChatInputLayout}
+              onChange={(e) =>
+                updatePrefs({ mobileChatInputLayout: e.target.value === 'top' ? 'top' : 'bottom' })
+              }
+              className="field !py-1.5 text-sm"
+            >
+              <option value="bottom">Bottom</option>
+              <option value="top">Top</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-muted">Brush Pressure Sensitivity</span>
+            <select
+              value={prefs.pressureSensitivity ? 'on' : 'off'}
+              onChange={(e) => updatePrefs({ pressureSensitivity: e.target.value === 'on' })}
+              className="field !py-1.5 text-sm"
+            >
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-muted">
+              Mobile Chat Bubbles (chat messages on drawing board)
+            </span>
+            <select
+              value={prefs.mobileChatBubbles ? 'enabled' : 'disabled'}
+              onChange={(e) => updatePrefs({ mobileChatBubbles: e.target.value === 'enabled' })}
+              className="field !py-1.5 text-sm"
+            >
+              <option value="enabled">Enabled</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </label>
+
+          <div className="flex items-center justify-between pt-1">
+            <span className="flex items-center gap-2 text-xs font-bold text-muted">
+              {dark ? <Moon className="h-4 w-4 text-haldi" /> : <Sun className="h-4 w-4 text-haldi-deep" />}
+              Theme Mode
+            </span>
+            <button
+              type="button"
+              onClick={toggleDark}
+              className="rounded-xl border border-line bg-surface px-3 py-1 text-xs font-bold text-ink hover:border-haldi"
+            >
+              {dark ? 'Night (Indigo)' : 'Light (Cream)'}
+            </button>
+          </div>
+        </div>
+
+        {/* Local phone SQLite chat stats */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3">
+          <div className="flex items-center gap-2.5">
             <Database className="h-5 w-5 text-patra" />
             <div>
-              <p className="font-display text-base font-bold leading-tight">Phone SQLite Chat DB</p>
-              <p className="text-sm text-muted">
+              <p className="font-display text-sm font-bold leading-tight">Phone SQLite Chat DB</p>
+              <p className="text-xs text-muted">
                 {sqliteStats
-                  ? `${sqliteStats.chatCount} chats · ${sqliteStats.gamesCount} games (${sqliteStats.engine === 'sqlite-wasm' ? 'SQLite Worker' : 'Local'})`
-                  : 'Stored locally on your device for zero lag'}
+                  ? `${sqliteStats.chatCount} chats · ${sqliteStats.gamesCount} games`
+                  : 'Stored locally for zero lag'}
               </p>
             </div>
           </div>
@@ -206,7 +297,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             type="button"
             disabled={clearingDb || (sqliteStats?.chatCount ?? 0) === 0}
             onClick={() => void handleClearSqlite()}
-            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink transition hover:border-alta disabled:opacity-45"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold text-ink transition hover:border-alta disabled:opacity-45"
           >
             <Trash2 className="h-3.5 w-3.5 text-alta" />
             Clear

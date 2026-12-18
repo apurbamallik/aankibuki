@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Eraser, PaintBucket, Paintbrush, Pencil, Trash2, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DrawPoint, DrawTool, StrokeCommand } from '../types';
+import { useGamePreferences } from '../utils/gameSettings';
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 660;
@@ -36,6 +37,10 @@ interface GameCanvasProps {
   onClear: () => void;
   /** Rendered on top of the sheet (word picking, round results, podium). */
   overlay?: ReactNode;
+  /** Optional reaction buttons positioned inside top-right corner of board. */
+  topRightSlot?: ReactNode;
+  /** Optional live floating chat bubbles at bottom of board on mobile. */
+  bottomOverlaySlot?: ReactNode;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -168,15 +173,50 @@ export function GameCanvas({
   onUndo,
   onClear,
   overlay,
+  topRightSlot,
+  bottomOverlaySlot,
 }: GameCanvasProps) {
+  const [prefs] = useGamePreferences();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [tool, setTool] = useState<DrawTool>('brush');
   const [color, setColor] = useState<string>('#1E1B2E');
   const [size, setSize] = useState<number>(7);
+  const lastNonEraserToolRef = useRef<DrawTool>('brush');
+  const strokeSizeRef = useRef<number>(7);
 
   const isDrawingRef = useRef(false);
   const activePointsRef = useRef<DrawPoint[]>([]);
   const lastFlushRef = useRef<number>(0);
+
+  const chooseTool = useCallback((nextTool: DrawTool) => {
+    if (nextTool !== 'eraser') {
+      lastNonEraserToolRef.current = nextTool;
+    }
+    setTool(nextTool);
+  }, []);
+
+  useEffect(() => {
+    if (!canDraw) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const key = e.key.toUpperCase();
+      if (key === prefs.hotkeys.brush) {
+        chooseTool('brush');
+      } else if (key === prefs.hotkeys.fill) {
+        chooseTool('fill');
+      } else if (key === prefs.hotkeys.undo) {
+        onUndo();
+      } else if (key === prefs.hotkeys.clear) {
+        onClear();
+      } else if (key === prefs.hotkeys.swap) {
+        setTool((cur) => (cur === 'eraser' ? lastNonEraserToolRef.current : 'eraser'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canDraw, prefs.hotkeys, chooseTool, onUndo, onClear]);
 
   const redrawAll = useCallback((list: StrokeCommand[]) => {
     const canvas = canvasRef.current;
@@ -224,6 +264,12 @@ export function GameCanvas({
       return;
     }
 
+    const effectiveSize =
+      prefs.pressureSensitivity && e.pointerType !== 'mouse' && e.pressure > 0 && e.pressure < 1
+        ? Math.max(2, Math.min(44, Math.round(size * (0.55 + e.pressure * 0.9))))
+        : size;
+    strokeSizeRef.current = effectiveSize;
+
     e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
     activePointsRef.current = [pt];
@@ -236,7 +282,7 @@ export function GameCanvas({
         id: 'preview',
         tool,
         color,
-        size,
+        size: effectiveSize,
         points: [pt],
       });
     }
@@ -262,7 +308,7 @@ export function GameCanvas({
         id: 'preview',
         tool,
         color,
-        size,
+        size: strokeSizeRef.current,
         points: pts.slice(-3),
       });
     }
@@ -275,7 +321,7 @@ export function GameCanvas({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         tool,
         color,
-        size,
+        size: strokeSizeRef.current,
         points: [...pts],
       };
       onEmitStroke(chunk);
@@ -293,7 +339,7 @@ export function GameCanvas({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         tool,
         color,
-        size,
+        size: strokeSizeRef.current,
         points: pts,
       });
     }
@@ -317,8 +363,8 @@ export function GameCanvas({
   ] as const;
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-      <div className={`laalpaar relative min-w-0 flex-1 overflow-hidden ${overlay ? 'min-h-[340px] sm:min-h-0' : ''}`}>
+    <div className="flex flex-col gap-2">
+      <div className={`relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'min-h-[340px] sm:min-h-[380px]' : ''}`}>
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -330,65 +376,59 @@ export function GameCanvas({
           aria-label="Drawing canvas"
           className={`block aspect-[1000/660] w-full touch-none select-none ${canDraw ? 'cursor-crosshair' : 'cursor-default'}`}
         />
+        {!overlay && topRightSlot && (
+          <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
+            {topRightSlot}
+          </div>
+        )}
         {!canDraw && !overlay && (
           <button
             type="button"
             onClick={handleDownloadPng}
             title="Save drawing as PNG"
             aria-label="Save drawing as PNG"
-            className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-nil/85 px-3 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-nil"
+            className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-nil/80 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur hover:bg-nil"
           >
-            <Download className="h-3.5 w-3.5 text-haldi" /> Save
+            <Download className="h-3 w-3 text-haldi" /> Save
           </button>
+        )}
+        {!overlay && bottomOverlaySlot && (
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col items-end gap-1">
+            {bottomOverlaySlot}
+          </div>
         )}
         {overlay}
       </div>
 
+      {/* Bottom Drawing Controls Toolbar (ergonomically below canvas near hand/thumb on desktop & mobile) */}
       {canDraw && (
-        <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 p-3 lg:w-[140px] lg:flex-col lg:items-stretch lg:gap-3">
-          <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-2" role="group" aria-label="Tools">
-            {tools.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTool(id)}
-                aria-pressed={tool === id}
-                title={label}
-                className={`flex h-11 items-center justify-center rounded-xl transition ${
-                  tool === id ? 'bg-[#2F6FD6] text-white shadow-md' : 'bg-surface2 text-ink ring-1 ring-line hover:ring-muted'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="sr-only">{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-1 lg:grid lg:grid-cols-4" role="group" aria-label="Colours">
+        <div className="panel flex flex-col gap-2 p-2 sm:p-2.5">
+          {/* Palette strip */}
+          <div className="flex flex-wrap items-center justify-center gap-1" role="group" aria-label="Colours">
             {PALETTE_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => {
                   setColor(c);
-                  if (tool === 'eraser') setTool('brush');
+                  if (tool === 'eraser') chooseTool('brush');
                 }}
                 aria-label={`Colour ${c}`}
                 aria-pressed={color === c && tool !== 'eraser'}
-                className={`h-6 w-6 rounded-full ring-1 ring-black/20 transition ${
-                  color === c && tool !== 'eraser' ? 'scale-125 ring-2 ring-ink' : 'hover:scale-110'
+                className={`h-6 w-6 rounded-md ring-1 ring-black/20 transition sm:h-7 sm:w-7 ${
+                  color === c && tool !== 'eraser' ? 'scale-110 ring-2 ring-[#14213D] dark:ring-haldi' : 'hover:scale-105'
                 }`}
                 style={{ backgroundColor: c }}
               />
             ))}
-            <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-line" title="Custom colour">
+            <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-md ring-1 ring-line sm:h-7 sm:w-7" title="Custom colour">
               <span className="absolute inset-0" style={{ background: 'conic-gradient(#FF5A5F,#FFC83D,#1FB35A,#2F6FD6,#9333EA,#FF5A5F)' }} />
               <input
                 type="color"
                 value={color}
                 onChange={(e) => {
                   setColor(e.target.value);
-                  if (tool === 'eraser') setTool('brush');
+                  if (tool === 'eraser') chooseTool('brush');
                 }}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 aria-label="Custom colour"
@@ -396,23 +436,51 @@ export function GameCanvas({
             </label>
           </div>
 
-          <label className="flex min-w-[110px] flex-1 items-center gap-2 lg:flex-none">
-            <span className="sr-only">Brush size</span>
-            <span className="block h-2 w-2 rounded-full bg-ink" />
-            <input type="range" min={3} max={38} value={size} onChange={(e) => setSize(Number(e.target.value))} className="h-2 min-w-0 flex-1 accent-[#2F6FD6]" />
-            <span className="block h-4 w-4 rounded-full bg-ink" />
-          </label>
+          {/* Tools + Brush Size + Undo / Clear */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1" role="group" aria-label="Tools">
+              {tools.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => chooseTool(id)}
+                  aria-pressed={tool === id}
+                  title={label}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                    tool === id ? 'bg-[#2F6FD6] text-white shadow-sm' : 'bg-surface2 text-ink ring-1 ring-line hover:ring-muted'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span className="sr-only">{label}</span>
+                </button>
+              ))}
+            </div>
 
-          <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-3">
-            <button type="button" onClick={onUndo} className="flex h-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Undo last stroke" title="Undo">
-              <Undo2 className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={onClear} className="flex h-10 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta" aria-label="Clear canvas" title="Clear">
-              <Trash2 className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={handleDownloadPng} className="flex h-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Download PNG" title="Save">
-              <Download className="h-4 w-4" />
-            </button>
+            <label className="flex min-w-[96px] flex-1 items-center gap-1.5 px-1 sm:max-w-[180px]">
+              <span className="sr-only">Brush size</span>
+              <span className="block h-1.5 w-1.5 rounded-full bg-ink" />
+              <input
+                type="range"
+                min={3}
+                max={38}
+                value={size}
+                onChange={(e) => setSize(Number(e.target.value))}
+                className="h-2 min-w-0 flex-1 cursor-pointer accent-[#2F6FD6]"
+              />
+              <span className="block h-3.5 w-3.5 rounded-full bg-ink" />
+            </label>
+
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={onUndo} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Undo last stroke" title={`Undo (${prefs.hotkeys.undo})`}>
+                <Undo2 className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={onClear} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta" aria-label="Clear canvas" title={`Clear (${prefs.hotkeys.clear})`}>
+                <Trash2 className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={handleDownloadPng} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Download PNG" title="Save">
+                <Download className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,20 +1,37 @@
+import { getGamePreferences, updateGamePreferences } from '../utils/gameSettings';
 import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = safeLocalGet('aankibuki_sfx') !== 'off';
+  private volume = getGamePreferences().volume;
 
   isEnabled(): boolean {
-    return this.enabled;
+    return this.enabled && this.volume > 0;
   }
 
   setEnabled(val: boolean): void {
     this.enabled = val;
     safeLocalSet('aankibuki_sfx', val ? 'on' : 'off');
+    if (val && this.volume === 0) {
+      this.setVolume(100);
+    }
+  }
+
+  getVolume(): number {
+    return this.enabled ? this.volume : 0;
+  }
+
+  setVolume(val: number): void {
+    const clamped = Math.max(0, Math.min(100, Math.round(val)));
+    this.volume = clamped;
+    this.enabled = clamped > 0;
+    safeLocalSet('aankibuki_sfx', this.enabled ? 'on' : 'off');
+    updateGamePreferences({ volume: clamped });
   }
 
   private getCtx(): AudioContext | null {
-    if (!this.enabled || typeof window === 'undefined') return null;
+    if (!this.isEnabled() || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioCtor) {
@@ -31,12 +48,13 @@ class SoundEngine {
     const ctx = this.getCtx();
     if (!ctx) return;
 
+    const scaledGain = Math.max(0.002, gainVal * (this.volume / 100));
     const startAt = ctx.currentTime + delayMs / 1000;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, startAt);
-    gain.gain.setValueAtTime(gainVal, startAt);
+    gain.gain.setValueAtTime(scaledGain, startAt);
     gain.gain.exponentialRampToValueAtTime(0.001, startAt + durationMs / 1000);
     osc.connect(gain);
     gain.connect(ctx.destination);
