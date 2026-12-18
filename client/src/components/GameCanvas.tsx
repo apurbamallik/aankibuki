@@ -273,6 +273,9 @@ export function GameCanvas({
   };
 
   const hideDrawingCursor = () => {
+    // Pointer capture can fire pointerleave during a continuous mouse stroke.
+    // Keep the tool cursor visible until that stroke is released.
+    if (isDrawingRef.current && pointerPositionRef.current?.pointerType !== 'touch') return;
     pointerPositionRef.current = null;
     if (drawingCursorRef.current) drawingCursorRef.current.style.visibility = 'hidden';
   };
@@ -452,9 +455,15 @@ export function GameCanvas({
     }
   };
 
-  const finishStroke = () => {
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
+    const rect = canvasRectRef.current;
+    const pointerIsInside = rect
+      && e.clientX >= rect.left && e.clientX <= rect.left + rect.width
+      && e.clientY >= rect.top && e.clientY <= rect.top + rect.height;
+    if (pointerIsInside) trackDrawingCursor(e);
+    else hideDrawingCursor();
     const pts = activePointsRef.current;
     activePointsRef.current = [];
     if (pts.length > 0) {
