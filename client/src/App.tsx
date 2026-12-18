@@ -311,7 +311,7 @@ function MainApp() {
       if (leavingRoomRef.current) return;
       setWordChoices([]);
       setRoom(snap);
-      soundEngine.playWordChosen();
+      soundEngine.playRoundStart();
       if (snap.currentDrawerId !== myPlayerIdRef.current) {
         setSecretWord(null);
       }
