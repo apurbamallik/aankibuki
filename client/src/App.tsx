@@ -680,7 +680,11 @@ function MainApp() {
         setRoom((prev) => prev ? { ...prev, canvasHistory: [] } : prev);
         socket.emit('clear_canvas');
       }}
-      onSendGuessOrChat={(text) => socket.emit('submit_guess', { text })}
+      onSendGuessOrChat={(text, onResult) => {
+        socket.timeout(6000).emit('submit_guess', { text }, (error: Error | null, response: { ok?: boolean } | undefined) => {
+          onResult(!error && response?.ok === true);
+        });
+      }}
       onSendReaction={(emoji) => socket.emit('send_reaction', { emoji })}
       onPlayAgain={() => socket.emit('play_again')}
       onLeaveRoom={handleLeaveRoom}

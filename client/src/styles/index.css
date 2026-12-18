@@ -352,7 +352,11 @@
   }
 
   .mobile-guess-form form > div {
-    min-height: 38px;
+    min-height: 48px;
+  }
+
+  .mobile-guess-form .guess-composer {
+    padding: 6px;
   }
 
   .game-room .game-board-area .hidden[aria-hidden="true"] {

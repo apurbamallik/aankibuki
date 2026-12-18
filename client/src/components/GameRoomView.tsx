@@ -62,7 +62,7 @@ interface GameRoomViewProps {
   onEmitStroke: (stroke: StrokeCommand) => void;
   onUndoStroke: () => void;
   onClearCanvas: () => void;
-  onSendGuessOrChat: (text: string) => void;
+  onSendGuessOrChat: (text: string, onResult: (ok: boolean) => void) => void;
   onSendReaction: (emoji: string) => void;
   onPlayAgain: () => void;
   onLeaveRoom: () => void;
@@ -160,6 +160,8 @@ export function GameRoomView({
   const [prefs] = useGamePreferences();
   const [showSettings, setShowSettings] = useState(false);
   const [input, setInput] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [ratedTurn, setRatedTurn] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
   const [viewport, setViewport] = useState({ height: 0, top: 0, layoutHeight: 0 });
@@ -182,8 +184,12 @@ export function GameRoomView({
   };
 
   useEffect(() => {
-    if (desktopChatRef.current) desktopChatRef.current.scrollTop = desktopChatRef.current.scrollHeight;
-    if (mobileChatRef.current) mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
+    const frame = window.requestAnimationFrame(() => {
+      for (const chat of [desktopChatRef.current, mobileChatRef.current]) {
+        if (chat) chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [chatMessages.length]);
 
   useEffect(() => {
@@ -215,9 +221,17 @@ export function GameRoomView({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = input.trim();
-    if (!t) return;
-    onSendGuessOrChat(t);
-    setInput('');
+    if (!t || sendingMessage) return;
+    setSendingMessage(true);
+    setSendError('');
+    onSendGuessOrChat(t, (ok) => {
+      setSendingMessage(false);
+      if (ok) {
+        setInput((current) => current === t ? '' : current);
+      } else {
+        setSendError('Message not sent. Check your connection and try again.');
+      }
+    });
   };
 
   const inputDisabled = isDrawer && room.status === 'drawing';
@@ -483,16 +497,17 @@ export function GameRoomView({
   );
 
   const guessForm = (
-    <form onSubmit={submit} className="border-t border-line bg-surface p-1.5">
-      <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface2 px-2.5 py-1 focus-within:border-[#2F6FD6]">
+    <form onSubmit={submit} className="guess-composer border-t border-line bg-surface p-2">
+      <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-surface2 px-3 py-1.5 shadow-inner transition focus-within:border-[#2F6FD6] focus-within:ring-2 focus-within:ring-[#2F6FD6]/15">
         <input
-          className="min-w-0 flex-1 bg-transparent py-1 text-sm font-semibold text-ink outline-none placeholder:text-muted/70"
+          className="min-h-8 min-w-0 flex-1 bg-transparent py-1 text-base font-semibold text-ink outline-none placeholder:text-muted/70"
           value={input}
           maxLength={80}
           disabled={inputDisabled}
           placeholder={placeholder}
           onChange={(e) => setInput(e.target.value)}
           onFocus={() => {
+            setSendError('');
             if (window.matchMedia('(max-width: 1023px)').matches) setMobileTyping(true);
           }}
           onBlur={() => setMobileTyping(false)}
@@ -501,17 +516,18 @@ export function GameRoomView({
           autoComplete="off"
           enterKeyHint="send"
         />
-        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length || ''}</span>
+        <span id="guess-character-count" className="shrink-0 rounded-full bg-surface px-2 py-1 text-[11px] font-bold tabular-nums text-muted" aria-live="polite">{input.length || ''}</span>
         <button
           type="submit"
           onMouseDown={(e) => e.preventDefault()}
-          disabled={inputDisabled || !input.trim()}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2F6FD6] text-white transition hover:bg-[#255bb5] disabled:opacity-40"
+          disabled={inputDisabled || !input.trim() || sendingMessage}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2F6FD6] text-white shadow-sm transition hover:bg-[#255bb5] active:scale-95 disabled:opacity-40"
           aria-label="Send guess"
         >
-          <Send className="h-3.5 w-3.5" />
+          <Send className="h-4 w-4" />
         </button>
       </div>
+      {sendError && <p role="status" className="px-2 pt-1 text-xs font-semibold text-red-600">{sendError}</p>}
     </form>
   );
 
