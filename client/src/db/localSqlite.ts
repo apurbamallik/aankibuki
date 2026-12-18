@@ -107,6 +107,7 @@ class LocalPhoneSqlite {
       nickname: msg.nickname,
       text: msg.text,
       type: msg.type,
+      targetPlayerId: msg.targetPlayerId,
       createdAt: msg.createdAt,
     });
 
@@ -152,6 +153,7 @@ class LocalPhoneSqlite {
         nickname: r.nickname,
         text: r.text,
         type: r.type,
+        targetPlayerId: r.targetPlayerId,
         createdAt: r.createdAt,
       }));
     } catch {

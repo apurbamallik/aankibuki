@@ -1426,6 +1426,15 @@ export class GameManager {
           drawer.score += 10;
           drawer.roundScore += 10;
           this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
+          this.emitRoomEvent(room.roomId, 'chat_message', {
+            id: uuidv4(),
+            playerId: player.playerId,
+            nickname: player.nickname,
+            text: `${player.nickname} liked ${drawer.nickname}'s drawing`,
+            type: 'like',
+            targetPlayerId: drawer.playerId,
+            createdAt: Date.now(),
+          } satisfies ChatMessage);
         }
       }
     }

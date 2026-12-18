@@ -20,7 +20,7 @@ interface LobbyViewProps {
 
 function SettingRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <label className="flex items-center justify-between gap-2 rounded-xl bg-surface2 px-2.5 py-1.5 ring-1 ring-line">
+    <label className="lobby-setting flex min-w-0 items-center justify-between gap-2 rounded-xl bg-surface2 px-2.5 py-1.5 ring-1 ring-line">
       <span className="flex items-center gap-1.5 truncate font-display text-sm font-bold">
         <span className="shrink-0 text-muted">{icon}</span>
         <span className="truncate">{label}</span>
@@ -30,7 +30,7 @@ function SettingRow({ icon, label, children }: { icon: ReactNode; label: string;
   );
 }
 
-const selectCls = 'rounded-lg border-2 border-line bg-surface px-2 py-1 text-sm font-bold text-ink outline-none focus:border-haldi disabled:opacity-100 disabled:cursor-default';
+const selectCls = 'min-w-0 rounded-lg border-2 border-line bg-surface px-2 py-1 text-sm font-bold text-ink outline-none focus:border-haldi disabled:opacity-100 disabled:cursor-default';
 
 export function LobbyView({
   room,

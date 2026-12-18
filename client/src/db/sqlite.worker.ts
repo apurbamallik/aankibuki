@@ -7,7 +7,8 @@ export interface SqliteChatRow {
   playerId: string;
   nickname: string;
   text: string;
-  type: 'chat' | 'guess_close' | 'correct' | 'system';
+  type: 'chat' | 'guess_close' | 'correct' | 'system' | 'like';
+  targetPlayerId?: string;
   createdAt: number;
 }
 
@@ -126,6 +127,10 @@ function ensureSchema(database: Database): void {
     CREATE INDEX IF NOT EXISTS idx_games_ended
       ON local_games (ended_at DESC);
   `);
+  const columns = database.exec('PRAGMA table_info(chat_messages)')[0]?.values ?? [];
+  if (!columns.some((column) => column[1] === 'target_player_id')) {
+    database.run('ALTER TABLE chat_messages ADD COLUMN target_player_id TEXT');
+  }
 }
 
 async function initDatabase(): Promise<Database> {
@@ -214,14 +219,14 @@ function appendChats(database: Database, rows: SqliteChatRow[]): void {
   if (rows.length === 0) return;
   const touchedRooms = new Set<string>();
   const stmt = database.prepare(
-    `INSERT OR IGNORE INTO chat_messages (id, room_code, player_id, nickname, text, type, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO chat_messages (id, room_code, player_id, nickname, text, type, created_at, target_player_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   database.run('BEGIN TRANSACTION');
   try {
     for (const r of rows) {
-      stmt.run([r.id, r.roomCode, r.playerId, r.nickname, r.text, r.type, r.createdAt]);
+      stmt.run([r.id, r.roomCode, r.playerId, r.nickname, r.text, r.type, r.createdAt, r.targetPlayerId ?? null]);
       touchedRooms.add(r.roomCode);
     }
     pruneOldRows(database, touchedRooms);
@@ -242,7 +247,7 @@ function appendChats(database: Database, rows: SqliteChatRow[]): void {
 
 function getRoomChat(database: Database, roomCode: string, limit = 150): SqliteChatRow[] {
   const stmt = database.prepare(
-    `SELECT id, room_code, player_id, nickname, text, type, created_at
+    `SELECT id, room_code, player_id, nickname, text, type, created_at, target_player_id
      FROM chat_messages
      WHERE room_code = ?
      ORDER BY created_at DESC
@@ -261,6 +266,7 @@ function getRoomChat(database: Database, roomCode: string, limit = 150): SqliteC
         text: String(row[4] ?? ''),
         type: (String(row[5] ?? 'chat') as SqliteChatRow['type']),
         createdAt: Number(row[6] ?? 0),
+        targetPlayerId: row[7] == null ? undefined : String(row[7]),
       });
     }
   } finally {

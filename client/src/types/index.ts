@@ -92,7 +92,8 @@ export interface ChatMessage {
   playerId: string;
   nickname: string;
   text: string;
-  type: 'chat' | 'guess_close' | 'correct' | 'system';
+  type: 'chat' | 'guess_close' | 'correct' | 'system' | 'like';
+  targetPlayerId?: string;
   createdAt: number;
 }
 

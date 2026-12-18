@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, Crown, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
 import type { ChatMessage, PublicRoomSnapshot, RoomPlayer, StrokeCommand, WordChoice } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
@@ -14,6 +14,46 @@ export interface FloatingReaction {
   id: string;
   emoji: string;
   nickname: string;
+}
+
+function MessageBubble({
+  message,
+  player,
+  myPlayerId,
+  floating = false,
+}: {
+  message: ChatMessage;
+  player?: RoomPlayer;
+  myPlayerId: string;
+  floating?: boolean;
+}) {
+  const isLike = message.type === 'like';
+  const isCorrect = message.type === 'correct';
+  const isClose = message.type === 'guess_close';
+  const text = isLike && message.targetPlayerId === myPlayerId
+    ? 'liked your drawing'
+    : message.text.startsWith(`${message.nickname} `) && (isLike || isCorrect)
+      ? message.text.slice(message.nickname.length + 1)
+      : message.text;
+  return (
+    <div className={`flex min-w-0 items-end gap-1.5 ${floating ? 'max-w-[92%]' : 'w-full'}`}>
+      <div className="relative shrink-0">
+        {player ? <AvatarSvg avatar={player.avatar} size={floating ? 26 : 30} /> : (
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface2 text-xs font-bold text-muted">{message.nickname.charAt(0).toUpperCase()}</span>
+        )}
+        {isLike && <span className="absolute -bottom-1 -right-1 rounded-full bg-patra p-0.5 text-white"><ThumbsUp className="h-3 w-3" /></span>}
+        {isCorrect && <span className="absolute -bottom-1 -right-1 rounded-full bg-patra p-0.5 text-white"><Check className="h-3 w-3" /></span>}
+      </div>
+      <div className={`min-w-0 rounded-2xl rounded-bl-sm px-2.5 py-1.5 text-xs leading-snug shadow-sm ${
+        isLike || isCorrect ? 'bg-[#DDF5E5] text-[#205B39] dark:bg-[#244C39] dark:text-[#C4F3D3]'
+          : isClose ? 'bg-[#FFF0BD] text-[#795014] dark:bg-[#514323] dark:text-[#FFE4A1]'
+            : 'bg-surface2 text-ink'
+      }`}>
+        <span className="block truncate font-extrabold text-[11px]">{message.nickname}</span>
+        <span className="break-words font-semibold">{text}</span>
+      </div>
+    </div>
+  );
 }
 
 interface GameRoomViewProps {
@@ -52,7 +92,7 @@ function HeaderHintStrip({
         <span className="text-[10px] font-extrabold uppercase tracking-widest text-white/70">
           {label}
         </span>
-        <span className="font-display text-lg font-extrabold tracking-wide text-haldi sm:text-2xl">
+        <span className="max-w-full break-words font-display text-lg font-extrabold tracking-wide text-haldi sm:text-2xl">
           {wordText}
         </span>
       </div>
@@ -81,7 +121,7 @@ function HeaderHintStrip({
       </span>
       <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
         {words.map((w, wi) => (
-          <span key={wi} className="inline-flex items-baseline gap-0.5 font-mono text-base font-extrabold sm:text-xl">
+          <span key={wi} className="inline-flex max-w-full flex-wrap items-baseline justify-center gap-0.5 font-mono text-base font-extrabold sm:text-xl">
             {w.split(/\s/).filter(Boolean).map((ch, i) => (
               <span
                 key={`${i}-${ch}`}
@@ -129,6 +169,8 @@ export function GameRoomView({
   const [showSettings, setShowSettings] = useState(false);
   const [input, setInput] = useState('');
   const [ratedTurn, setRatedTurn] = useState('');
+  const [mobileTyping, setMobileTyping] = useState(false);
+  const [viewport, setViewport] = useState({ height: 0, top: 0 });
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
 
@@ -150,6 +192,24 @@ export function GameRoomView({
     if (desktopChatRef.current) desktopChatRef.current.scrollTop = desktopChatRef.current.scrollHeight;
     if (mobileChatRef.current) mobileChatRef.current.scrollTop = mobileChatRef.current.scrollHeight;
   }, [chatMessages.length]);
+
+  useEffect(() => {
+    if (!mobileTyping) return;
+    const visual = window.visualViewport;
+    const syncViewport = () => setViewport({
+      height: visual?.height ?? window.innerHeight,
+      top: visual?.offsetTop ?? 0,
+    });
+    syncViewport();
+    visual?.addEventListener('resize', syncViewport);
+    visual?.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      visual?.removeEventListener('resize', syncViewport);
+      visual?.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+    };
+  }, [mobileTyping]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -382,7 +442,7 @@ export function GameRoomView({
           Guesses and chat appear here.
         </p>
       )}
-      {recentMsgs.map((m, i) => {
+      {recentMsgs.map((m) => {
         if (m.type === 'system') {
           const isTurn = m.text.includes('choosing') || m.text.includes('drawing');
           const isEnd = m.text.includes('The word was');
@@ -407,43 +467,10 @@ export function GameRoomView({
             </p>
           );
         }
-        if (m.type === 'correct') {
-          const display = m.text && m.text.includes('guessed') ? m.text : `${m.nickname} guessed the word!`;
-          return (
-            <p
-              key={m.id}
-              className="ak-pop flex items-center gap-1.5 border-l-[3px] border-[#1FB35A] bg-[#D8F8CE] px-2.5 py-1.5 text-xs font-extrabold text-[#116E32] dark:bg-patra/25 dark:text-patra sm:text-[13px]"
-            >
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1FB35A] text-white">
-                <Check className="h-3 w-3 stroke-[3]" />
-              </span>
-              <span className="break-words">{display}</span>
-            </p>
-          );
-        }
-        if (m.type === 'guess_close') {
-          return (
-            <p
-              key={m.id}
-              className="ak-pop border-l-[3px] border-[#EAB308] bg-[#FEF08A]/85 px-2.5 py-1.5 text-xs font-extrabold text-[#92400E] dark:bg-yellow-500/20 dark:text-[#FDE047] sm:text-[13px]"
-            >
-              ⚡ {m.text}
-            </p>
-          );
-        }
-        const isMe = m.playerId === myPlayerId;
         return (
-          <p
-            key={m.id}
-            className={`break-words px-2.5 py-1.5 text-xs leading-snug sm:text-[13px] ${
-              i % 2 === 1 ? 'bg-surface2/75' : 'bg-surface'
-            }`}
-          >
-            <span className={`font-extrabold ${isMe ? 'text-[#2563EB] dark:text-haldi' : 'text-ink'}`}>
-              {m.nickname}:
-            </span>{' '}
-            <span className="font-semibold text-ink/90">{m.text}</span>
-          </p>
+          <div key={m.id} className="px-2 py-2">
+            <MessageBubble message={m} player={room.players.find((p) => p.playerId === m.playerId)} myPlayerId={myPlayerId} />
+          </div>
         );
       })}
     </>
@@ -459,6 +486,10 @@ export function GameRoomView({
           disabled={inputDisabled}
           placeholder={placeholder}
           onChange={(e) => setInput(e.target.value)}
+          onFocus={() => {
+            if (window.matchMedia('(max-width: 1023px)').matches) setMobileTyping(true);
+          }}
+          onBlur={() => setMobileTyping(false)}
           aria-label="Your guess"
           aria-describedby="guess-character-count"
           autoComplete="off"
@@ -466,6 +497,7 @@ export function GameRoomView({
         <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length}</span>
         <button
           type="submit"
+          onMouseDown={(e) => e.preventDefault()}
           disabled={inputDisabled || !input.trim()}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2F6FD6] text-white transition hover:bg-[#255bb5] disabled:opacity-40"
           aria-label="Send guess"
@@ -476,7 +508,7 @@ export function GameRoomView({
     </form>
   );
 
-  const canvasThumbsSlot = !isDrawer && room.status === 'drawing' ? (
+  const canvasThumbsSlot = !isDrawer && !me?.isSpectator && ratedTurn !== turnKey && room.status === 'drawing' ? (
     <>
       <button
         type="button"
@@ -502,37 +534,28 @@ export function GameRoomView({
   ) : null;
 
   const mobileBubblesSlot = bubbleMsgs.length > 0 && room.status === 'drawing' ? (
-    <div className="flex flex-col items-end gap-1 lg:hidden">
+    <div className="flex w-full flex-col items-start gap-1.5 lg:hidden">
       {bubbleMsgs.map((m) => (
-        <span
-          key={m.id}
-          className={`max-w-[86%] truncate rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow ${
-            m.type === 'correct'
-              ? 'bg-[#D8F8CE] text-[#116E32]'
-              : m.type === 'guess_close'
-                ? 'bg-[#FEF08A] text-[#92400E]'
-                : 'bg-white/95 text-ink'
-          }`}
-        >
-          {m.type === 'correct'
-            ? m.text && m.text.includes('guessed')
-              ? m.text
-              : `${m.nickname} guessed the word!`
-            : m.type === 'guess_close'
-              ? m.text
-              : m.type === 'system'
-                ? m.text
-                : `${m.nickname}: ${m.text}`}
-        </span>
+        m.type === 'system' ? (
+          <span key={m.id} className="max-w-[92%] rounded-xl bg-nil/85 px-2.5 py-1 text-[11px] font-bold text-white shadow">{m.text}</span>
+        ) : (
+          <MessageBubble key={m.id} message={m} player={room.players.find((p) => p.playerId === m.playerId)} myPlayerId={myPlayerId} floating />
+        )
       ))}
     </div>
   ) : null;
 
   return (
-    <div className="alpona-bg flex min-h-[100dvh] flex-col text-ink">
+    <div
+      className={`game-room alpona-bg flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
+      style={mobileTyping && viewport.height ? {
+        '--visible-height': `${viewport.height}px`,
+        '--visible-top': `${viewport.top}px`,
+      } as CSSProperties : undefined}
+    >
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
-        <div className="mx-auto grid max-w-[1380px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+        <div className="game-header-grid mx-auto grid max-w-[1380px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <span
               role="timer"
@@ -549,7 +572,7 @@ export function GameRoomView({
             </span>
           </div>
 
-          <div className="min-w-0 px-1 text-center">
+          <div className="order-3 col-span-2 min-w-0 rounded-xl bg-white/10 px-2 py-1.5 text-center sm:order-none sm:col-span-1 sm:bg-transparent sm:py-0">
             {isDrawer && secretWord && room.status === 'drawing' ? (
               <HeaderHintStrip
                 label="DRAW THIS"
@@ -574,7 +597,7 @@ export function GameRoomView({
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="order-2 flex items-center gap-1.5 sm:order-none">
             <button
               type="button"
               onClick={() => setShowSettings(true)}
@@ -595,11 +618,16 @@ export function GameRoomView({
             </button>
           </div>
         </div>
+        {room.status === 'drawing' && (
+          <div className="h-1 overflow-hidden bg-white/15" aria-hidden="true">
+            <div className="h-full rounded-r-full bg-haldi transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, room.timeLeft / room.settings.drawTime * 100))}%` }} />
+          </div>
+        )}
         <AlponaStrip />
       </header>
 
       {/* Main Game Workspace: Desktop = 3 Columns (Players | Canvas+ToolsBelow | Side Chat), Mobile = Canvas+Tools -> Side-by-Side Players+Chat */}
-      <main className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col gap-2 px-2 py-2 sm:px-4 sm:py-3 lg:grid lg:grid-cols-[225px_minmax(0,1fr)_285px] lg:items-start lg:gap-3">
+      <main className="game-workspace mx-auto flex w-full max-w-[1380px] flex-1 flex-col gap-3 px-2 py-2 sm:px-4 sm:py-3 lg:grid lg:grid-cols-[180px_minmax(0,1fr)_220px] lg:items-start xl:grid-cols-[225px_minmax(0,1fr)_285px]">
         {/* DESKTOP LEFT: Players */}
         <aside className="panel hidden p-2.5 lg:block">
           <h2 className="mb-2 px-1 font-display text-base font-extrabold">
@@ -609,7 +637,7 @@ export function GameRoomView({
         </aside>
 
         {/* CENTER: Drawing Canvas + Below Toolbar (niche hater samne) */}
-        <section className="relative min-w-0">
+        <section className="game-board-area relative min-w-0">
           <GameCanvas
             canDraw={canDraw}
             strokes={room.canvasHistory}
@@ -647,18 +675,20 @@ export function GameRoomView({
         </aside>
 
         {/* MOBILE BELOW CANVAS: Configurable Top/Bottom Input + Side-by-Side Players & Chat (matching mobile screenshot) */}
-        <div className="flex flex-1 flex-col gap-2 lg:hidden">
+        <div className="mobile-game-chat flex flex-1 flex-col gap-2 lg:hidden">
           {prefs.mobileChatInputLayout === 'top' && (
-            <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="mobile-guess-form overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
               {guessForm}
             </div>
           )}
 
-          <div className="grid min-h-[160px] flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-2 sm:min-h-[200px]">
+          <div className="mobile-chat-panels grid min-h-[160px] flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-2 sm:min-h-[200px]">
             <div className="panel flex flex-col overflow-hidden p-1.5">
+              <h2 className="px-2 pb-1.5 pt-1 font-display text-sm font-extrabold">Players</h2>
               {renderPlayersList(true)}
             </div>
             <div className="panel flex flex-col overflow-hidden">
+              <h2 className="border-b border-line px-2.5 py-2 font-display text-sm font-extrabold">Chat</h2>
               <div
                 ref={mobileChatRef}
                 className="scroll-thin max-h-[34dvh] flex-1 divide-y divide-line/35 overflow-y-auto"
@@ -670,7 +700,7 @@ export function GameRoomView({
           </div>
 
           {prefs.mobileChatInputLayout === 'bottom' && (
-            <div className="sticky bottom-0 z-20 overflow-hidden rounded-2xl border border-line bg-surface shadow-md safe-pb">
+            <div className="mobile-guess-form sticky bottom-0 z-20 overflow-hidden rounded-2xl border border-line bg-surface shadow-md safe-pb">
               {guessForm}
             </div>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ChevronDown, Dices, DoorClosed, Globe, LogIn, Moon, Play, Sparkles, Sun, Trophy, User, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, Dices, DoorClosed, Globe, LogIn, Moon, Play, Sparkles, Sun, User, Users } from 'lucide-react';
 import cloud1Png from '../assets/ui/cloud-1.png';
 import cloud2Png from '../assets/ui/cloud-2.png';
 import { AankibukiLogo } from '../components/AankibukiLogo';
@@ -7,7 +7,7 @@ import { AlponaStrip } from '../components/Alpona';
 import { AvatarPicker, generateRandomNickname } from '../components/AvatarPicker';
 import { AvatarSvg } from '../components/AvatarSvg';
 import { HeroIllustration } from '../components/HeroIllustration';
-import { BackendSetupModal, GlobalLeaderboardModal, HowToPlayModal, ProfileModal, SettingsModal } from '../components/Modals';
+import { BackendSetupModal, HowToPlayModal, ProfileModal, SettingsModal } from '../components/Modals';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { BACKEND_MISSING_CODE, SERVER_CHANGED_EVENT } from '../services/serverConfig';
@@ -95,9 +95,8 @@ export function HomePage({
   const [joinOpen, setJoinOpen] = useState(Boolean(initialRoomCode));
   const [asSpectator, setAsSpectator] = useState(false);
   const [editionId, setEditionId] = useState<string>(EDITION_PRESETS[0]!.id);
-  const [online, setOnline] = useState(1);
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
-  const [modal, setModal] = useState<'how' | 'settings' | 'board' | 'profile' | 'server' | null>(null);
+  const [modal, setModal] = useState<'how' | 'settings' | 'profile' | 'server' | null>(null);
 
   const edition = EDITION_PRESETS.find((e) => e.id === editionId) ?? EDITION_PRESETS[0]!;
   const trimmed = code.trim();
@@ -122,7 +121,6 @@ export function HomePage({
       try {
         const meta = await api.getMeta();
         if (!alive) return;
-        setOnline(Math.max(1, meta.onlinePlayers));
         setRooms(meta.publicRooms);
       } catch {
         /* ignore cold wakeup */
@@ -147,7 +145,7 @@ export function HomePage({
       <AlponaStrip className="relative z-20 shrink-0 shadow-[0_2px_6px_rgba(200,32,47,0.18)]" />
 
       {/* Header / Navbar */}
-      <header className="relative z-20 mx-auto flex w-full max-w-[1220px] items-center justify-between gap-2 px-4 pt-3.5 pb-1 sm:px-8">
+      <header className="home-header relative z-20 mx-auto flex w-full max-w-[1220px] items-center justify-between gap-2 px-4 pt-3.5 pb-1 sm:px-8">
         <a href="#top" className="focus-visible:outline-none" aria-label="Aankibuki home">
           <AankibukiLogo compact />
         </a>
@@ -166,23 +164,6 @@ export function HomePage({
           >
             How to Play
           </button>
-          <button
-            type="button"
-            onClick={() => setModal('board')}
-            className="hidden pb-1 font-display text-[17px] font-semibold text-ink/75 transition hover:text-ink md:inline-block"
-          >
-            Leaderboard
-          </button>
-
-          {/* Online Pill with subtle live ping halo */}
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#E5DEC9] bg-white/95 px-3 py-1 text-xs font-bold text-ink shadow-[0_2px_8px_rgba(20,33,61,0.07)] backdrop-blur-sm dark:border-line dark:bg-surface sm:px-3.5 sm:py-1.5 sm:text-[13px]">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1FB35A] opacity-60" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1FB35A]" />
-            </span>
-            <span>{online} online</span>
-          </span>
-
           {/* Compact mobile modal buttons */}
           <button
             type="button"
@@ -192,15 +173,6 @@ export function HomePage({
           >
             <BookOpen className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => setModal('board')}
-            aria-label="Leaderboard"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#DED5BF] bg-white/95 text-ink shadow-sm dark:border-line dark:bg-surface md:hidden"
-          >
-            <Trophy className="h-4 w-4" />
-          </button>
-
           {/* Night / Light Theme Toggle */}
           <button
             type="button"
@@ -226,7 +198,7 @@ export function HomePage({
       {/* Main Two-Column Hero Section */}
       <main
         id="top"
-        className="relative z-10 mx-auto grid w-full max-w-[1220px] flex-1 items-center gap-7 px-4 py-4 sm:px-8 lg:grid-cols-[minmax(0,465px)_minmax(0,1fr)] lg:gap-8 lg:py-2"
+        className="relative z-10 mx-auto grid w-full max-w-[1220px] flex-1 items-center gap-7 px-4 py-4 sm:px-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5 lg:grid-cols-[minmax(0,465px)_minmax(0,1fr)] lg:gap-8 lg:py-2"
       >
         {/* LEFT COLUMN */}
         <section className="animate-rise relative flex flex-col items-start">
@@ -482,7 +454,6 @@ export function HomePage({
         onClose={() => setModal(null)}
         onOpenServerSetup={() => setModal('server')}
       />
-      <GlobalLeaderboardModal open={modal === 'board'} onClose={() => setModal(null)} />
       <BackendSetupModal
         open={modal === 'server'}
         onClose={() => setModal(null)}
