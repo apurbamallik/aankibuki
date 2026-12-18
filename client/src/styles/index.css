@@ -108,8 +108,8 @@
 }
 
 /* Keep the supplied artwork whole; only small decorative sprites move around it. */
-.hero-artwork { isolation: isolate; filter: saturate(0.8); }
-.hero-scene-image { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 700ms ease; }
+.hero-artwork { isolation: isolate; }
+.hero-scene-image { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: saturate(0.72); transition: transform 700ms ease; }
 .hero-cloud, .hero-star, .hero-flower { position: absolute; z-index: 2; height: auto; pointer-events: none; user-select: none; }
 .hero-cloud { width: 14%; opacity: .84; animation: hero-cloud-traverse 34s linear infinite alternate; }
 .hero-cloud--left { left: 0; top: 23%; }
