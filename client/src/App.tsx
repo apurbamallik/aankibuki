@@ -123,6 +123,7 @@ function MainApp() {
   const lastRoomCodeRef = useRef<string | null>(safeSessionGet('aankibuki_last_room'));
   const inviteAutoJoinDoneRef = useRef(false);
   const leavingRoomRef = useRef(false);
+  const reconnectRoomOnConnectRef = useRef(false);
   const roomRef = useRef<PublicRoomSnapshot | null>(null);
   const myPlayerIdRef = useRef<string>(myPlayerId);
   const nicknameRef = useRef<string>(nickname);
@@ -223,7 +224,7 @@ function MainApp() {
 
       // Priority 2: Socket reconnect recovery within existing session
       const prevCode = lastRoomCodeRef.current;
-      if (prevCode && !roomRef.current) {
+      if (prevCode && (!roomRef.current || reconnectRoomOnConnectRef.current)) {
         socket.emit(
           'reconnect_player',
           {
@@ -234,11 +235,13 @@ function MainApp() {
           },
           (res: { ok?: boolean; room?: PublicRoomSnapshot; playerId?: string }) => {
             if (res?.ok && res.room) {
+              reconnectRoomOnConnectRef.current = false;
               roomRef.current = res.room;
               setRoom(res.room);
               if (res.playerId) setMyPlayerId(res.playerId);
               hydrateRoomChat(res.room.roomCode);
             } else {
+              reconnectRoomOnConnectRef.current = false;
               safeSessionRemove('aankibuki_last_room');
               lastRoomCodeRef.current = null;
             }
@@ -530,8 +533,14 @@ function MainApp() {
       }
     };
 
+    const onSocketDisconnect = () => {
+      if (!leavingRoomRef.current && lastRoomCodeRef.current) {
+        reconnectRoomOnConnectRef.current = true;
+      }
+    };
+
     socket.on('connect', attemptDirectJoinOrReconnect);
-    socket.on('connect', attemptDirectJoinOrReconnect);
+    socket.on('disconnect', onSocketDisconnect);
     socket.on('connect_error', checkStaticHostDuringInvite);
     socket.on('room_updated', onRoomUpdated);
     socket.on('player_joined', onPlayerJoined);
@@ -558,6 +567,7 @@ function MainApp() {
 
     return () => {
       socket.off('connect', attemptDirectJoinOrReconnect);
+      socket.off('disconnect', onSocketDisconnect);
       socket.off('connect_error', checkStaticHostDuringInvite);
       socket.off('room_updated', onRoomUpdated);
       socket.off('player_joined', onPlayerJoined);
