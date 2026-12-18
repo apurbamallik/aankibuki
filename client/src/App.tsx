@@ -650,7 +650,22 @@ function MainApp() {
         myPlayerId={myPlayerId}
         errorBanner={errorBanner}
         onUpdateSettings={(patch: Partial<RoomSettings>) => socket.emit('update_settings', patch)}
-        onSetVisibility={(isPublic) => socket.emit('set_room_visibility', isPublic)}
+        onSetVisibility={(isPublic) => {
+          const previousVisibility = room.isPublic;
+          setRoom((prev) => prev ? { ...prev, isPublic } : prev);
+          socket.timeout(5000).emit(
+            'set_room_visibility',
+            isPublic,
+            (error: Error | null, response: { ok?: boolean; error?: string; room?: PublicRoomSnapshot } | undefined) => {
+              if (!error && response?.ok && response.room) {
+                setRoom(response.room);
+                return;
+              }
+              setRoom((prev) => prev ? { ...prev, isPublic: previousVisibility } : prev);
+              setErrorBanner(response?.error ?? 'Could not update room visibility. Please retry.');
+            },
+          );
+        }}
         onUpdateProfile={(nextNick, nextAv) => {
           setNickname(nextNick);
           setAvatar(nextAv);

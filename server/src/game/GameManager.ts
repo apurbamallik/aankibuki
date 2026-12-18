@@ -651,7 +651,7 @@ export class GameManager {
     return this.toPublicSnapshot(ctx.room);
   }
 
-  setRoomVisibility(socketId: string, isPublic: boolean): { ok: boolean; error?: string } {
+  setRoomVisibility(socketId: string, isPublic: boolean): { ok: boolean; error?: string; room?: PublicRoomSnapshot } {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'Not in a room' };
     if (ctx.player.playerId !== ctx.room.hostId) return { ok: false, error: 'Only the host can change room visibility' };
@@ -660,8 +660,9 @@ export class GameManager {
     }
     ctx.room.isPublic = isPublic;
     this.persistRoomMeta(ctx.room);
-    this.emitRoomEvent(ctx.room.roomId, 'room_updated', this.toPublicSnapshot(ctx.room));
-    return { ok: true };
+    const snapshot = this.toPublicSnapshot(ctx.room);
+    this.emitRoomEvent(ctx.room.roomId, 'room_updated', snapshot);
+    return { ok: true, room: snapshot };
   }
 
   updateSettings(

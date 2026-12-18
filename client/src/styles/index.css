@@ -508,7 +508,13 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .shine { position: relative; overflow: hidden; }
 .shine::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .38), transparent); animation: ak-shine 3.4s ease-in-out infinite; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .create-room-shine::after { animation: ak-shine 3.4s ease-in-out infinite !important; }
+  .create-room-shine::after {
+    animation-name: ak-shine !important;
+    animation-duration: 3.4s !important;
+    animation-timing-function: ease-in-out !important;
+    animation-iteration-count: infinite !important;
+    animation-play-state: running !important;
+  }
 }
 .hover-wiggle:hover { animation: ak-wiggle .5s ease-in-out; }
 
