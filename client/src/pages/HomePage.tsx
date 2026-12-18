@@ -6,7 +6,7 @@ import { AankibukiLogo } from '../components/AankibukiLogo';
 import { AlponaStrip } from '../components/Alpona';
 import { AvatarPicker, generateRandomNickname } from '../components/AvatarPicker';
 import { AvatarSvg } from '../components/AvatarSvg';
-import { HeroIllustration } from '../components/HeroIllustration';
+import { HeroScene } from '../components/LandingArt';
 import { KashfulDecor } from '../components/KashfulDecor';
 import { BackendSetupModal, HowToPlayModal, ProfileModal, SettingsModal } from '../components/Modals';
 import { useTheme } from '../context/ThemeContext';
@@ -445,7 +445,7 @@ export function HomePage({
 
         {/* RIGHT COLUMN: Animated Layered PNG Hero Scene */}
         <section className="animate-rise relative" style={{ animationDelay: '90ms' }}>
-          <HeroIllustration />
+          <HeroScene className="hero-artwork mx-auto w-full max-w-[660px] select-none" />
         </section>
       </main>
 
