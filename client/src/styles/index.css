@@ -455,6 +455,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  /* Keep the landing clouds visible when reduced motion short-circuits animations. */
+  .ak-sky-cloud { animation: none !important; transform: none !important; }
   /* Keep the Create Room button visibly highlighted when motion is reduced. */
   .shine::after { animation: none !important; transform: translateX(55%) skewX(-18deg); opacity: 0.8; }
   /* Keep the slow decorative hero motion consistent across laptop and mobile. */

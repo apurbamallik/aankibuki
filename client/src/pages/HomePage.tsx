@@ -47,11 +47,11 @@ function HeritageBackdrop() {
       <KashfulDecor className="ak-kashful-landing" />
       {/* Drifting clouds */}
       <SkyCloud
-        className="ak-sky-cloud absolute left-[-7rem] top-[19%] w-24 opacity-45 dark:opacity-15"
+        className="ak-sky-cloud absolute left-[4%] top-[19%] w-24 opacity-60 dark:opacity-30"
       />
       <SkyCloud
         second
-        className="ak-sky-cloud ak-sky-cloud--slow absolute left-[-8rem] top-[15%] w-28 opacity-45 dark:opacity-15"
+        className="ak-sky-cloud ak-sky-cloud--slow absolute left-[32%] top-[15%] w-28 opacity-60 dark:opacity-30"
       />
 
       {/* Left Victoria Memorial & tree silhouette */}
