@@ -3,10 +3,6 @@ import { Download, Eraser, PaintBucket, Paintbrush, Pencil, Trash2, Undo2 } from
 import type { ReactNode } from 'react';
 import type { DrawPoint, DrawTool, StrokeCommand } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
-import cursorBrushPng from '../assets/ui/cursor-brush.png';
-import cursorEraserPng from '../assets/ui/cursor-eraser.png';
-import cursorFillPng from '../assets/ui/cursor-fill.png';
-import cursorPencilPng from '../assets/ui/cursor-pencil.png';
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 660;
@@ -31,14 +27,6 @@ const PALETTE_COLORS = [
   '#92400E', // Chai Brown
   '#FDBA74', // Peach
 ] as const;
-
-const TOOL_CURSOR_PNG: Record<DrawTool, string> = {
-  pencil: cursorPencilPng,
-  brush: cursorBrushPng,
-  fill: cursorFillPng,
-  eraser: cursorEraserPng,
-};
-
 
 interface GameCanvasProps {
   canDraw: boolean;
@@ -503,8 +491,6 @@ export function GameCanvas({
     { id: 'fill', label: 'Fill', icon: PaintBucket },
     { id: 'eraser', label: 'Eraser', icon: Eraser },
   ] as const;
-  const cursorIconSrc = TOOL_CURSOR_PNG[tool];
-
   return (
     <div className="flex flex-col gap-2">
       <div className={`drawing-board-frame relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'md:min-h-[380px]' : ''}`}>
@@ -519,8 +505,7 @@ export function GameCanvas({
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
           aria-label="Drawing canvas"
-          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable' : 'cursor-default'}`}
-          style={canDraw ? { cursor: `url("${cursorIconSrc}") 3 3, crosshair` } : undefined}
+          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable cursor-none' : 'cursor-default'}`}
         />
         {canDraw && (
           <div
