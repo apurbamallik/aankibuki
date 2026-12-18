@@ -1347,9 +1347,9 @@ export class GameManager {
 
           this.emitRoomEvent(room.roomId, 'chat_message', {
             id: uuidv4(),
-            playerId: 'system',
-            nickname: 'Aankibuki',
-            text: `${player.nickname} guessed the word! (+${guesserPoints} pts)`,
+            playerId: player.playerId,
+            nickname: player.nickname,
+            text: `${player.nickname} guessed the word! (+${guesserPoints})`,
             type: 'correct',
             createdAt: now,
           } satisfies ChatMessage);
@@ -1377,9 +1377,9 @@ export class GameManager {
           if (this.io) {
             this.io.to(socketId).emit('chat_message', {
               id: uuidv4(),
-              playerId: 'system',
-              nickname: 'Hint',
-              text: `"${text}" is super close! Check Banglish spelling.`,
+              playerId: player.playerId,
+              nickname: player.nickname,
+              text: `'${text}' is too close!`,
               type: 'guess_close',
               createdAt: now,
             } satisfies ChatMessage);

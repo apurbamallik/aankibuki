@@ -46,20 +46,27 @@ export function createAppServer(options?: {
     }),
   );
 
+  const corsOriginHandler = (
+    origin: string | undefined,
+    cb: (err: Error | null, allow?: boolean) => void,
+  ) => {
+    if (!origin) return cb(null, true);
+    if (
+      allowedOrigins.includes('*') ||
+      allowedOrigins.includes(origin) ||
+      origin.startsWith('http://localhost:') ||
+      origin.startsWith('http://127.0.0.1:')
+    ) {
+      return cb(null, true);
+    }
+    return cb(null, true);
+  };
+
+  app.set('trust proxy', 1);
+
   app.use(
     cors({
-      origin: (origin, cb) => {
-        if (!origin) return cb(null, true);
-        if (
-          allowedOrigins.includes('*') ||
-          allowedOrigins.includes(origin) ||
-          origin.startsWith('http://localhost:') ||
-          origin.startsWith('http://127.0.0.1:')
-        ) {
-          return cb(null, true);
-        }
-        return cb(null, true);
-      },
+      origin: corsOriginHandler,
       credentials: true,
     }),
   );
@@ -96,10 +103,13 @@ export function createAppServer(options?: {
 
   const io = new SocketServer(httpServer, {
     cors: {
-      origin: allowedOrigins.length > 0 ? allowedOrigins : '*',
+      origin: corsOriginHandler,
       methods: ['GET', 'POST'],
       credentials: true,
     },
+    allowEIO3: true,
+    pingTimeout: 25_000,
+    pingInterval: 10_000,
     maxHttpBufferSize: 1e6,
   });
 

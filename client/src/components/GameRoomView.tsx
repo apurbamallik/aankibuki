@@ -371,21 +371,29 @@ export function GameRoomView({
   const renderChatMessages = () => (
     <>
       {recentMsgs.length === 0 && (
-        <p className="p-2 text-xs font-semibold text-muted">Type your guess below…</p>
+        <p className="p-3 text-center text-xs font-semibold text-muted">
+          Guesses and chat appear here.
+        </p>
       )}
       {recentMsgs.map((m, i) => {
         if (m.type === 'system') {
           const isTurn = m.text.includes('choosing') || m.text.includes('drawing');
           const isEnd = m.text.includes('The word was');
+          const isJoin = m.text.includes('joined');
+          const isLeave = m.text.includes('left') || m.text.includes('removed');
           return (
             <p
               key={m.id}
-              className={`px-2 py-1 text-xs font-bold leading-snug ${
+              className={`break-words px-2.5 py-1.5 text-xs font-bold leading-snug ${
                 isEnd
-                  ? 'bg-[#D6F5D6]/60 text-[#15803D] dark:bg-patra/20 dark:text-patra'
+                  ? 'bg-[#DCFCE7] text-[#166534] dark:bg-patra/20 dark:text-patra'
                   : isTurn
-                    ? 'text-[#2563EB] dark:text-haldi'
-                    : 'text-[#B45309] dark:text-haldi/90'
+                    ? 'text-[#2563EB] dark:text-[#7CB3FF]'
+                    : isJoin
+                      ? 'text-[#15803D] dark:text-patra'
+                      : isLeave
+                        ? 'text-[#DC2626] dark:text-[#FF8585]'
+                        : 'text-[#B45309] dark:text-haldi'
               }`}
             >
               {m.text}
@@ -393,30 +401,41 @@ export function GameRoomView({
           );
         }
         if (m.type === 'correct') {
+          const display = m.text && m.text.includes('guessed') ? m.text : `${m.nickname} guessed the word!`;
           return (
             <p
               key={m.id}
-              className="bg-[#D9F8D3] px-2 py-1 text-xs font-extrabold text-[#15803D] dark:bg-patra/20 dark:text-patra sm:text-[13px]"
+              className="ak-pop flex items-center gap-1.5 border-l-[3px] border-[#1FB35A] bg-[#D8F8CE] px-2.5 py-1.5 text-xs font-extrabold text-[#116E32] dark:bg-patra/25 dark:text-patra sm:text-[13px]"
             >
-              {m.nickname} guessed the word!
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#1FB35A] text-white">
+                <Check className="h-3 w-3 stroke-[3]" />
+              </span>
+              <span className="break-words">{display}</span>
             </p>
           );
         }
         if (m.type === 'guess_close') {
           return (
-            <p key={m.id} className="bg-[#FEF3C7]/70 px-2 py-1 text-xs font-bold text-[#92400E] sm:text-[13px]">
-              <span className="font-extrabold">{m.nickname}:</span> {m.text} (close!)
+            <p
+              key={m.id}
+              className="ak-pop border-l-[3px] border-[#EAB308] bg-[#FEF08A]/85 px-2.5 py-1.5 text-xs font-extrabold text-[#92400E] dark:bg-yellow-500/20 dark:text-[#FDE047] sm:text-[13px]"
+            >
+              ⚡ {m.text}
             </p>
           );
         }
+        const isMe = m.playerId === myPlayerId;
         return (
           <p
             key={m.id}
-            className={`px-2 py-1 text-xs leading-snug sm:text-[13px] ${
-              i % 2 === 1 ? 'bg-surface2/70' : ''
+            className={`break-words px-2.5 py-1.5 text-xs leading-snug sm:text-[13px] ${
+              i % 2 === 1 ? 'bg-surface2/75' : 'bg-surface'
             }`}
           >
-            <span className="font-extrabold">{m.nickname}:</span> {m.text}
+            <span className={`font-extrabold ${isMe ? 'text-[#2563EB] dark:text-haldi' : 'text-ink'}`}>
+              {m.nickname}:
+            </span>{' '}
+            <span className="font-semibold text-ink/90">{m.text}</span>
           </p>
         );
       })}
@@ -474,17 +493,23 @@ export function GameRoomView({
       {bubbleMsgs.map((m) => (
         <span
           key={m.id}
-          className={`max-w-[85%] truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow ${
+          className={`max-w-[86%] truncate rounded-full px-2.5 py-0.5 text-[11px] font-extrabold shadow ${
             m.type === 'correct'
-              ? 'bg-[#D9F8D3] text-[#15803D]'
-              : 'bg-white/95 text-ink'
+              ? 'bg-[#D8F8CE] text-[#116E32]'
+              : m.type === 'guess_close'
+                ? 'bg-[#FEF08A] text-[#92400E]'
+                : 'bg-white/95 text-ink'
           }`}
         >
           {m.type === 'correct'
-            ? `${m.nickname} guessed the word!`
-            : m.type === 'system'
+            ? m.text && m.text.includes('guessed')
               ? m.text
-              : `${m.nickname}: ${m.text}`}
+              : `${m.nickname} guessed the word!`
+            : m.type === 'guess_close'
+              ? m.text
+              : m.type === 'system'
+                ? m.text
+                : `${m.nickname}: ${m.text}`}
         </span>
       ))}
     </div>

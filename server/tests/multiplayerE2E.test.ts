@@ -526,4 +526,64 @@ describe('Real-Time Multiplayer Socket.IO End-to-End Tests', () => {
     expect(pickingTicks[0]!).toBeLessThan(8);
     expect(pickingTicks[1]!).toBeLessThan(pickingTicks[0]!);
   });
+
+  it('broadcasts guesser username on correct guess and keeps too-close chat alert strictly private to the guesser', async () => {
+    const drawer = await connectClient();
+    const guesser = await connectClient();
+    const bystander = await connectClient();
+
+    const created = await emitAck<{ ok: boolean; room: PublicRoomSnapshot }>(drawer, 'create_room', {
+      nickname: 'Anirban',
+      isPublic: false,
+      settings: {
+        customWords: ['Rosogolla'],
+        useCustomWordsOnly: true,
+        rounds: 2,
+        drawTime: 40,
+      },
+    });
+    const roomCode = created.room.roomCode;
+    await emitAck(guesser, 'join_room', { roomCode, nickname: 'Sourav' });
+    await emitAck(bystander, 'join_room', { roomCode, nickname: 'Riya' });
+
+    const guesserMsgs: Array<{ nickname: string; text: string; type: string }> = [];
+    const bystanderMsgs: Array<{ nickname: string; text: string; type: string }> = [];
+    guesser.on('chat_message', (m: { nickname: string; text: string; type: string }) => guesserMsgs.push(m));
+    bystander.on('chat_message', (m: { nickname: string; text: string; type: string }) => bystanderMsgs.push(m));
+
+    const choicesP = waitForEvent<{ choices: WordChoice[] }>(drawer, 'word_choices');
+    await emitAck(drawer, 'start_game');
+    const { choices } = await choicesP;
+
+    const roundStartedP = waitForEvent(guesser, 'round_started');
+    await emitAck(drawer, 'select_word', { wordId: choices[0]!.wordId });
+    await roundStartedP;
+
+    // 1. Guesser sends a near typo ("Rosogola") -> ONLY guesser receives private guess_close alert!
+    const closeAck = await emitAck<{ ok: boolean; result: string }>(guesser, 'submit_guess', {
+      text: 'Rosogola',
+    });
+    expect(closeAck.ok).toBe(true);
+    expect(closeAck.result).toBe('close');
+
+    await new Promise((r) => setTimeout(r, 40));
+    const guesserClose = guesserMsgs.find((m) => m.type === 'guess_close');
+    const bystanderClose = bystanderMsgs.find((m) => m.type === 'guess_close');
+    expect(guesserClose).toBeDefined();
+    expect(guesserClose?.text).toContain('too close');
+    expect(bystanderClose).toBeUndefined();
+
+    // 2. Guesser submits exact match -> broadcast shows guesser's actual username ("Sourav guessed the word!")
+    const correctAck = await emitAck<{ ok: boolean; result: string }>(guesser, 'submit_guess', {
+      text: 'Rosogolla',
+    });
+    expect(correctAck.ok).toBe(true);
+    expect(correctAck.result).toBe('correct');
+
+    await new Promise((r) => setTimeout(r, 40));
+    const correctMsgForBystander = bystanderMsgs.find((m) => m.type === 'correct');
+    expect(correctMsgForBystander).toBeDefined();
+    expect(correctMsgForBystander?.nickname).toBe('Sourav');
+    expect(correctMsgForBystander?.text).toContain('Sourav guessed the word!');
+  });
 });

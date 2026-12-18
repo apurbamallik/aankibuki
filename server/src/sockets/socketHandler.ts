@@ -77,59 +77,70 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
     gameManager.registerConnection(socket.id);
 
     socket.on('create_room', async (raw: unknown, ack?: unknown) => {
-      const parsed = CreateRoomSchema.safeParse(raw);
-      if (!parsed.success) {
-        const err = 'Invalid room creation payload';
-        replyAck(ack, { ok: false, error: err });
-        socket.emit('error_event', { error: err });
-        return;
+      try {
+        const parsed = CreateRoomSchema.safeParse(raw);
+        if (!parsed.success) {
+          const err = 'Invalid room creation payload';
+          replyAck(ack, { ok: false, error: err });
+          socket.emit('error_event', { error: err });
+          return;
+        }
+
+        const res = gameManager.createRoom({
+          socketId: socket.id,
+          playerId: parsed.data.playerId,
+          nickname: parsed.data.nickname,
+          avatar: parsed.data.avatar as Partial<PlayerAvatar> | undefined,
+          isPublic: parsed.data.isPublic,
+          settings: parsed.data.settings,
+        });
+
+        await joinSocketRoomExclusive(socket, res.room.roomId);
+        const payload = { ok: true, room: res.room, playerId: res.playerId };
+        replyAck(ack, payload);
+        socket.emit('room_created', payload);
+        io.emit('online_count', { onlinePlayers: gameManager.getOnlineCount() });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to create room';
+        replyAck(ack, { ok: false, error: msg });
+        socket.emit('error_event', { error: msg });
       }
-
-      const res = gameManager.createRoom({
-        socketId: socket.id,
-        playerId: parsed.data.playerId,
-        nickname: parsed.data.nickname,
-        avatar: parsed.data.avatar as Partial<PlayerAvatar> | undefined,
-        isPublic: parsed.data.isPublic,
-        settings: parsed.data.settings,
-      });
-
-      await joinSocketRoomExclusive(socket, res.room.roomId);
-      const payload = { ok: true, room: res.room, playerId: res.playerId };
-      replyAck(ack, payload);
-      socket.emit('room_created', payload);
-      io.emit('online_count', { onlinePlayers: gameManager.getOnlineCount() });
     });
 
     socket.on('play_public', async (raw: unknown, ack?: unknown) => {
-      const parsed = PlayPublicSchema.safeParse(raw);
-      if (!parsed.success) {
-        replyAck(ack, { ok: false, error: 'Invalid matchmaking payload' });
-        return;
-      }
+      try {
+        const parsed = PlayPublicSchema.safeParse(raw);
+        if (!parsed.success) {
+          replyAck(ack, { ok: false, error: 'Invalid matchmaking payload' });
+          return;
+        }
 
-      const res = gameManager.joinPublicMatchmaking({
-        socketId: socket.id,
-        playerId: parsed.data.playerId,
-        nickname: parsed.data.nickname,
-        avatar: parsed.data.avatar as Partial<PlayerAvatar> | undefined,
-        region: parsed.data.region,
-      });
-
-      await joinSocketRoomExclusive(socket, res.room.roomId);
-      const joinedPlayer = res.room.players.find((p) => p.playerId === res.playerId);
-
-      if (res.joinedExisting) {
-        socket.to(res.room.roomId).emit('player_joined', {
-          player: joinedPlayer,
-          room: res.room,
+        const res = gameManager.joinPublicMatchmaking({
+          socketId: socket.id,
+          playerId: parsed.data.playerId,
+          nickname: parsed.data.nickname,
+          avatar: parsed.data.avatar as Partial<PlayerAvatar> | undefined,
+          region: parsed.data.region,
         });
-      } else {
-        socket.emit('room_created', { ok: true, room: res.room, playerId: res.playerId });
-      }
 
-      replyAck(ack, { ok: true, room: res.room, playerId: res.playerId, joinedExisting: res.joinedExisting });
-      io.emit('online_count', { onlinePlayers: gameManager.getOnlineCount() });
+        await joinSocketRoomExclusive(socket, res.room.roomId);
+        const joinedPlayer = res.room.players.find((p) => p.playerId === res.playerId);
+
+        if (res.joinedExisting) {
+          socket.to(res.room.roomId).emit('player_joined', {
+            player: joinedPlayer,
+            room: res.room,
+          });
+        } else {
+          socket.emit('room_created', { ok: true, room: res.room, playerId: res.playerId });
+        }
+
+        replyAck(ack, { ok: true, room: res.room, playerId: res.playerId, joinedExisting: res.joinedExisting });
+        io.emit('online_count', { onlinePlayers: gameManager.getOnlineCount() });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Matchmaking failed';
+        replyAck(ack, { ok: false, error: msg });
+      }
     });
 
     const handleJoinOrReconnect = async (raw: unknown, ack?: unknown) => {
