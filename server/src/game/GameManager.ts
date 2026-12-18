@@ -106,6 +106,7 @@ export interface RoomRuntime {
   correctGuessOrder: string[];
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
+  emptyRoomTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
   chatRateMap: Map<string, { lastText: string; lastAt: number; burstCount: number; windowStart: number }>;
 }
@@ -182,6 +183,24 @@ export class GameManager {
     if (!this.isPlayerActiveInAnyRoom(playerId, currentRoomId)) {
       this.store.prunePlayer(playerId);
     }
+  }
+
+  private syncEmptyRoomCleanup(room: RoomRuntime): void {
+    const hasConnectedPlayer = room.players.some((player) => player.connected);
+    if (hasConnectedPlayer) {
+      if (room.emptyRoomTimer) clearTimeout(room.emptyRoomTimer);
+      room.emptyRoomTimer = null;
+      return;
+    }
+    if (room.emptyRoomTimer || !this.rooms.has(room.roomId)) return;
+
+    room.emptyRoomTimer = setTimeout(() => {
+      room.emptyRoomTimer = null;
+      if (this.rooms.has(room.roomId) && !room.players.some((player) => player.connected)) {
+        this.destroyRoom(room.roomId);
+      }
+    }, 60_000);
+    room.emptyRoomTimer.unref();
   }
 
   attachIo(io: Server): void {
@@ -431,6 +450,7 @@ export class GameManager {
       correctGuessOrder: [],
       phaseTimer: null,
       transitionTimer: null,
+      emptyRoomTimer: null,
       disconnectTimers: new Map(),
       chatRateMap: new Map(),
     };
@@ -534,6 +554,7 @@ export class GameManager {
       existingMember.socketId = params.socketId;
       existingMember.connected = true;
       existingMember.disconnectedAt = null;
+      this.syncEmptyRoomCleanup(room);
       existingMember.nickname = sanitizeNickname(params.nickname || existingMember.nickname);
       if (params.avatar) {
         existingMember.avatar = sanitizeAvatar(params.avatar);
@@ -607,6 +628,7 @@ export class GameManager {
     };
 
     room.players.push(newPlayer);
+    this.syncEmptyRoomCleanup(room);
     if (!isSpectator && room.status !== 'waiting' && room.status !== 'finished') {
       if (!room.turnOrder.includes(playerId)) {
         room.turnOrder.push(playerId);
@@ -1650,10 +1672,7 @@ export class GameManager {
       pRecord.online = false;
     }
 
-    if (room.status === 'finished' && room.players.every((p) => !p.connected)) {
-      this.destroyRoom(room.roomId);
-      return;
-    }
+    this.syncEmptyRoomCleanup(room);
 
     // Transfer host immediately if host disconnected mid-room? Give short grace or transfer only when removed
     this.emitRoomEvent(room.roomId, 'room_updated', this.toPublicSnapshot(room));
@@ -1701,13 +1720,11 @@ export class GameManager {
     room.players.splice(idx, 1);
     this.pruneDepartedPlayerIfUnused(playerId, room.roomId);
 
-    if (
-      room.players.length === 0 ||
-      (room.status === 'finished' && room.players.every((p) => !p.connected))
-    ) {
+    if (room.players.length === 0) {
       this.destroyRoom(room.roomId);
       return;
     }
+    this.syncEmptyRoomCleanup(room);
 
     // Reassign host if needed
     if (room.hostId === playerId) {
@@ -1748,6 +1765,10 @@ export class GameManager {
     const room = this.rooms.get(roomId);
     if (!room) return false;
     this.clearRoomTimers(room);
+    if (room.emptyRoomTimer) {
+      clearTimeout(room.emptyRoomTimer);
+      room.emptyRoomTimer = null;
+    }
     for (const t of room.disconnectTimers.values()) {
       clearTimeout(t);
     }

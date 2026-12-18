@@ -464,6 +464,20 @@ export function GameRoomView({
       {ranked.map((p, idx) => {
         const isMe = p.playerId === myPlayerId;
         const isDrawingNow = p.playerId === room.currentDrawerId && (room.status === 'drawing' || room.status === 'picking');
+        const latestPlayerMessage = [...recentMsgs].reverse().find(
+          (message) => message.playerId === p.playerId && message.type !== 'system',
+        );
+        const bubbleText = latestPlayerMessage
+          ? latestPlayerMessage.type === 'like'
+            ? 'Liked the drawing 👍'
+            : latestPlayerMessage.type === 'dislike'
+              ? 'Disliked the drawing 👎'
+              : latestPlayerMessage.type === 'correct'
+                ? 'Guessed correctly!'
+                : latestPlayerMessage.type === 'guess_close'
+                  ? 'Too close!'
+                  : latestPlayerMessage.text
+          : '';
         const rowCls = p.hasGuessedThisTurn
           ? 'bg-patra/10 text-ink'
           : idx % 2 === 0
@@ -472,30 +486,39 @@ export function GameRoomView({
         return (
           <li
             key={p.playerId}
-            className={`flex items-center justify-between gap-1.5 rounded-xl border border-line/70 px-2 py-1.5 ${rowCls} ${p.connected ? '' : 'opacity-45'}`}
+            className={`flex flex-col gap-1 rounded-xl border border-line/70 px-2 py-1.5 ${rowCls} ${p.connected ? '' : 'opacity-45'}`}
           >
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span className="w-5 shrink-0 font-display text-xs font-extrabold text-muted">#{idx + 1}</span>
-              <div className="min-w-0 flex-1 leading-tight">
-                <p className={`truncate text-xs font-extrabold sm:text-sm ${isMe && !p.hasGuessedThisTurn ? 'text-[#2563EB] dark:text-haldi' : ''}`}>
-                  {p.nickname}{isMe ? ' (You)' : ''}
-                </p>
-                <p className="text-[11px] font-bold opacity-80">{p.score} points</p>
+            {bubbleText && (
+              <div className="flex min-w-0 justify-end" aria-label={`${p.nickname} said: ${bubbleText}`}>
+                <span className="relative max-w-[82%] truncate rounded-xl rounded-br-sm border border-line/60 bg-white px-2 py-1 text-[10px] font-semibold leading-tight text-ink shadow-sm after:absolute after:-bottom-1 after:right-2 after:h-2 after:w-2 after:rotate-45 after:border-b after:border-r after:border-line/60 after:bg-white after:content-[''] sm:text-[11px]">
+                  {bubbleText}
+                </span>
               </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {p.playerId === room.currentDrawerId && room.status !== 'finished' && (
-                <Pencil className="ak-wiggle h-3.5 w-3.5 text-[#14213D]" aria-label="Drawing" />
-              )}
-              {p.hasGuessedThisTurn && (
-                <Check className="h-3.5 w-3.5 text-[#0D5B1C]" aria-label="Guessed" />
-              )}
-              <span
-                className={`inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
-                title={isDrawingNow ? 'Drawing now' : p.hasGuessedThisTurn ? 'Guessed correctly' : undefined}
-              >
-                <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
-              </span>
+            )}
+            <div className="flex min-w-0 items-center justify-between gap-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="w-5 shrink-0 font-display text-xs font-extrabold text-muted">#{idx + 1}</span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className={`truncate text-xs font-extrabold sm:text-sm ${isMe && !p.hasGuessedThisTurn ? 'text-[#2563EB] dark:text-haldi' : ''}`}>
+                    {p.nickname}{isMe ? ' (You)' : ''}
+                  </p>
+                  <p className="text-[11px] font-bold opacity-80">{p.score} points</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {p.playerId === room.currentDrawerId && room.status !== 'finished' && (
+                  <Pencil className="ak-wiggle h-3.5 w-3.5 text-[#14213D]" aria-label="Drawing" />
+                )}
+                {p.hasGuessedThisTurn && (
+                  <Check className="h-3.5 w-3.5 text-[#0D5B1C]" aria-label="Guessed" />
+                )}
+                <span
+                  className={`inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
+                  title={isDrawingNow ? 'Drawing now' : p.hasGuessedThisTurn ? 'Guessed correctly' : undefined}
+                >
+                  <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
+                </span>
+              </div>
             </div>
           </li>
         );

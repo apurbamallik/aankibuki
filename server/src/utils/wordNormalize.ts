@@ -120,12 +120,17 @@ export function levenshteinDistance(a: string, b: string): number {
 }
 
 export function isGuessClose(guess: string, canonicalWord: string, alternatives: string[]): boolean {
-  const g = normalizeText(guess);
+  const g = stripSpacesAndHyphens(guess);
   if (g.length < 3) return false;
-  const targets = [normalizeText(canonicalWord), ...alternatives.map(normalizeText)].filter(Boolean);
-  return targets.some((t) => {
-    const dist = levenshteinDistance(g, t);
-    return dist > 0 && (t.length >= 6 ? dist <= 2 : dist === 1);
+  const targets = [canonicalWord, ...alternatives]
+    .map(stripSpacesAndHyphens)
+    .filter((target) => target.length >= 3);
+
+  // Short words allow one wrong letter; longer words allow up to two.
+  // Spaces and hyphens are formatting, so they do not affect the feedback.
+  return targets.some((target) => {
+    const distance = levenshteinDistance(g, target);
+    return distance > 0 && distance <= (target.length >= 6 ? 2 : 1);
   });
 }
 
