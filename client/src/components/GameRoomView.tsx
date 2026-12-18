@@ -597,7 +597,7 @@ export function GameRoomView({
     >
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
-        <div className="game-header-grid mx-auto grid max-w-[1380px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
+        <div className="game-header-grid mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <span
               role="timer"
@@ -669,9 +669,9 @@ export function GameRoomView({
       </header>
 
       {/* Main Game Workspace: Desktop = 3 Columns (Players | Canvas+ToolsBelow | Side Chat), Mobile = Canvas+Tools -> Side-by-Side Players+Chat */}
-      <main className="game-workspace mx-auto flex w-full max-w-[1380px] flex-1 flex-col gap-3 px-2 py-2 sm:px-4 sm:py-3 lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:items-start xl:grid-cols-[225px_minmax(0,1fr)]">
+      <main className="game-workspace mx-auto flex w-full max-w-[1800px] flex-1 flex-col gap-3 px-2 py-2 sm:px-4 sm:py-3 md:min-h-0 md:grid md:grid-cols-[150px_minmax(0,1fr)_230px] md:items-stretch md:gap-2 lg:grid-cols-[190px_minmax(0,1fr)_290px] lg:gap-3 xl:grid-cols-[230px_minmax(0,1fr)_340px]">
         {/* DESKTOP LEFT: Players */}
-        <aside className="panel hidden p-2.5 lg:row-span-2 lg:block">
+        <aside className="panel hidden min-h-0 p-2.5 md:flex md:flex-col md:overflow-hidden">
           <h2 className="mb-2 px-1 font-display text-base font-extrabold">
             Players ({ranked.length})
           </h2>
@@ -706,7 +706,7 @@ export function GameRoomView({
         </section>
 
         {/* Desktop chat stays below the drawing board. */}
-        <aside className="panel hidden h-[280px] min-w-0 flex-col overflow-hidden lg:col-start-2 lg:flex">
+        <aside className="panel hidden h-[calc(100dvh-138px)] min-h-[280px] min-w-0 flex-col overflow-hidden md:flex">
           <div className="border-b border-line px-3 py-2 font-display text-sm font-extrabold">
             Live Chat & Guesses
           </div>
@@ -717,7 +717,7 @@ export function GameRoomView({
         </aside>
 
         {/* MOBILE BELOW CANVAS: Configurable Top/Bottom Input + Side-by-Side Players & Chat (matching mobile screenshot) */}
-        <div className="mobile-game-chat flex flex-1 flex-col gap-2 lg:hidden">
+        <div className="mobile-game-chat flex flex-1 flex-col gap-2 md:hidden">
           {prefs.mobileChatInputLayout === 'top' && (
             <div
               ref={mobileGuessFormRef}
