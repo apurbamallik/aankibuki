@@ -96,14 +96,14 @@ export function HomePage({
   const [asSpectator, setAsSpectator] = useState(false);
   const [editionId, setEditionId] = useState<string>(EDITION_PRESETS[0]!.id);
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
+  const [roomsLoaded, setRoomsLoaded] = useState(false);
   const [modal, setModal] = useState<'how' | 'settings' | 'profile' | 'server' | null>(null);
 
   const edition = EDITION_PRESETS.find((e) => e.id === editionId) ?? EDITION_PRESETS[0]!;
   const trimmed = code.trim();
   const joinable = rooms
     .filter((r) => r.status !== 'finished' && r.playerCount < r.maxPlayers)
-    .sort((a, b) => Number(b.status !== 'waiting') - Number(a.status !== 'waiting'))
-    .slice(0, 3);
+    .sort((a, b) => Number(b.status !== 'waiting') - Number(a.status !== 'waiting'));
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -125,8 +125,9 @@ export function HomePage({
         const meta = await api.getMeta();
         if (!alive) return;
         setRooms(meta.publicRooms);
+        setRoomsLoaded(true);
       } catch {
-        /* ignore cold wakeup */
+        if (alive) setRoomsLoaded(true);
       }
     };
     void load();
@@ -399,30 +400,39 @@ export function HomePage({
                   </div>
                 </form>
 
-                {joinable.length > 0 && (
-                  <div className="border-t border-line pt-2">
-                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Join a public game
+                <div className="border-t border-line pt-2">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                      Public rooms <span className="normal-case">({joinable.length})</span>
                     </p>
-                    <div className="grid gap-1.5 sm:grid-cols-3">
+                    <span className="text-[10px] font-semibold text-muted">Updates automatically</span>
+                  </div>
+                  {joinable.length > 0 ? (
+                    <div className="grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
                       {joinable.map((r) => (
                         <button
                           key={r.roomId}
                           type="button"
                           disabled={busy}
                           onClick={() => onJoinRoom(r.roomCode, false)}
-                          className="flex items-center justify-between rounded-xl border border-line bg-surface2 px-2.5 py-1.5 text-left text-xs font-bold transition hover:border-haldi"
+                          className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-surface2 px-3 py-2 text-left transition hover:border-haldi hover:bg-haldi/10 disabled:opacity-55"
                         >
-                          <span className="font-mono">{r.roomCode}</span>
-                          <span className="text-patra-deep dark:text-patra">
+                          <span className="min-w-0">
+                            <span className="block truncate font-mono text-sm font-extrabold text-ink">{r.roomCode}</span>
+                            <span className="block truncate text-[10px] font-semibold text-muted">{r.region} · {r.status === 'waiting' ? 'Waiting to start' : 'Game in progress'}</span>
+                          </span>
+                          <span className="shrink-0 rounded-full bg-patra/10 px-2 py-1 text-xs font-extrabold text-patra-deep dark:text-patra">
                             {r.playerCount}/{r.maxPlayers}
                           </span>
-                          <span className="sr-only">{r.status === 'waiting' ? 'Waiting to start' : 'Game in progress'}</span>
                         </button>
                       ))}
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <p className="rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-muted">
+                      {roomsLoaded ? 'No public rooms are available right now. Use Play Public Adda to join or start a game.' : 'Looking for public rooms…'}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
