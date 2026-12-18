@@ -11,7 +11,7 @@ interface LobbyViewProps {
   myPlayerId: string;
   errorBanner: string | null;
   onUpdateSettings: (patch: Partial<RoomSettings>) => void;
-  onSetVisibility: (isPublic: boolean) => void;
+  onSetVisibility: (isPublic: boolean) => Promise<void>;
   onUpdateProfile: (nickname: string, avatar: PlayerAvatar) => void;
   onStartGame: () => void;
   onKickPlayer: (targetId: string) => void;
@@ -47,6 +47,7 @@ export function LobbyView({
   const [showSettings, setShowSettings] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [customDraft, setCustomDraft] = useState(room.settings.customWords.join(', '));
+  const [visibilityPending, setVisibilityPending] = useState(false);
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -206,15 +207,21 @@ export function LobbyView({
             <SettingRow icon={<Eye className="h-4 w-4" />} label="Room visibility">
               <select
                 className={selectCls}
-                disabled={!isHost}
+                disabled={!isHost || visibilityPending}
                 value={room.isPublic ? 'public' : 'private'}
-                onChange={(e) => onSetVisibility(e.target.value === 'public')}
+                onChange={(e) => {
+                  const nextIsPublic = e.target.value === 'public';
+                  setVisibilityPending(true);
+                  void onSetVisibility(nextIsPublic).finally(() => setVisibilityPending(false));
+                }}
               >
                 <option value="public">Public</option>
                 <option value="private">Private</option>
               </select>
               <span className="text-xs font-medium text-muted">
-                {room.isPublic
+                {visibilityPending
+                  ? 'Saving room visibility…'
+                  : room.isPublic
                   ? 'Anyone can join through Play Public Adda.'
                   : 'Private by default. Switch to Public here before the game starts.'}
               </span>

@@ -1,4 +1,5 @@
-import yellowTaxiPng from '../assets/ui/yellow-taxi.png';
+import { useEffect, useRef } from 'react';
+import yellowTaxiPng from '../assets/ui/game-scene/taxi.png';
 
 interface KolkataRoadSceneProps {
   timeLeft: number;
@@ -8,9 +9,41 @@ interface KolkataRoadSceneProps {
 
 /** Faint Kolkata skyline and a full-width road behind the live game workspace. */
 export function KolkataRoadScene({ timeLeft, duration, isDrawing }: KolkataRoadSceneProps) {
-  const progress = isDrawing && duration > 0
-    ? Math.max(0, Math.min(1, (duration - timeLeft) / duration))
-    : 0;
+  const taxiRef = useRef<HTMLImageElement>(null);
+  const animationRef = useRef<Animation | null>(null);
+  const wasDrawingRef = useRef(false);
+
+  useEffect(() => {
+    const taxi = taxiRef.current;
+    if (!taxi) return;
+    const animation = taxi.animate([{ left: '4%' }, { left: '96%' }], {
+      duration: Math.max(1, duration) * 1000,
+      easing: 'linear',
+      fill: 'both',
+    });
+    animation.pause();
+    animation.currentTime = 0;
+    animationRef.current = animation;
+    return () => {
+      animation.cancel();
+      animationRef.current = null;
+    };
+  }, [duration]);
+
+  useEffect(() => {
+    const animation = animationRef.current;
+    if (!animation) return;
+    if (isDrawing) {
+      if (!wasDrawingRef.current) {
+        animation.currentTime = Math.max(0, Math.min(duration, duration - timeLeft)) * 1000;
+      }
+      animation.play();
+    } else {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+    wasDrawingRef.current = isDrawing;
+  }, [duration, isDrawing, timeLeft]);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -41,10 +74,11 @@ export function KolkataRoadScene({ timeLeft, duration, isDrawing }: KolkataRoadS
         <path d="M0 582 H1000" fill="none" stroke="#526071" strokeWidth="3" opacity=".55" />
       </svg>
       <img
+        ref={taxiRef}
         src={yellowTaxiPng}
         alt=""
         className="ak-game-taxi absolute bottom-[11%] w-20 -translate-x-1/2 object-contain opacity-90"
-        style={{ left: `${4 + progress * 92}%` }}
+        style={{ left: '4%' }}
         draggable={false}
       />
     </div>
