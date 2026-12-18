@@ -538,13 +538,13 @@ export function GameRoomView({
                 {p.hasGuessedThisTurn && (
                   <Check className="h-3.5 w-3.5 text-[#0D5B1C]" aria-label="Guessed" />
                 )}
-                {idx === 0 && (
-                  <Crown className="h-4 w-4 fill-haldi text-[#D69A00] drop-shadow-sm" aria-label="Highest score" />
-                )}
                 <span
-                  className={`inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
+                  className={`relative inline-flex shrink-0 rounded-full ${isDrawingNow ? 'ring-2 ring-[#EAB308] ring-offset-1 ring-offset-surface' : p.hasGuessedThisTurn ? 'ring-2 ring-[#16A34A] ring-offset-1 ring-offset-surface' : ''}`}
                   title={isDrawingNow ? 'Drawing now' : p.hasGuessedThisTurn ? 'Guessed correctly' : undefined}
                 >
+                  {idx === 0 && p.score > 0 && (
+                    <Crown className="absolute -top-2 left-1/2 z-10 h-3.5 w-3.5 -translate-x-1/2 fill-haldi text-[#D69A00] drop-shadow-sm" aria-label="Highest score" />
+                  )}
                   <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
                 </span>
               </div>
