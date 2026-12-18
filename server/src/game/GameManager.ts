@@ -1253,8 +1253,8 @@ export class GameManager {
 
     const last = ctx.room.canvasHistory.pop();
     if (!last) return { ok: true, canvasHistory: [...ctx.room.canvasHistory] };
-    if (last?.groupId) {
-      while (ctx.room.canvasHistory[ctx.room.canvasHistory.length - 1]?.groupId === last.groupId) ctx.room.canvasHistory.pop();
+    if (last.groupId) {
+      ctx.room.canvasHistory = ctx.room.canvasHistory.filter((stroke) => stroke.groupId !== last.groupId);
     }
     this.emitRoomEvent(ctx.room.roomId, 'drawing_update', {
       action: 'undo',
@@ -1477,24 +1477,23 @@ export class GameManager {
     room.drawingLikeMessages.set(player.playerId, likeMessage);
 
     if (isMongoReady()) {
-      try {
-        // Persist the rating before broadcasting it so the online database
-        // records every accepted like. Memory remains the fallback if Mongo
-        // is unavailable or temporarily rejects the write.
-        await DrawingLikeModel.create({
-          id: likeMessage.id,
-          roomId: room.roomId,
-          roomCode: room.roomCode,
-          round: room.currentRound,
-          turnIndex: room.turnIndex,
-          drawerPlayerId: drawer?.playerId ?? null,
-          playerId: player.playerId,
-          nickname: player.nickname,
-          createdAt: new Date(likeMessage.createdAt),
-        });
-      } catch (error: unknown) {
+      // Persist in the background so a slow Render/Mongo link cannot delay
+      // the live chat broadcast or the acknowledgement to the Like button.
+      void DrawingLikeModel.create({
+        id: likeMessage.id,
+        roomId: room.roomId,
+        roomCode: room.roomCode,
+        round: room.currentRound,
+        turnIndex: room.turnIndex,
+        drawerPlayerId: drawer?.playerId ?? null,
+        playerId: player.playerId,
+        nickname: player.nickname,
+        text: likeMessage.text,
+        targetPlayerId: drawer?.playerId ?? null,
+        createdAt: new Date(likeMessage.createdAt),
+      }).catch((error: unknown) => {
         console.warn('[DrawingLike] Could not persist like event:', error);
-      }
+      });
     }
 
     if (drawer) {

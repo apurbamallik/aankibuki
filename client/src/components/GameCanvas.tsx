@@ -437,8 +437,10 @@ export function GameCanvas({
     const pt = getNormalizedPoint(e);
 
     if (tool === 'fill') {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const cmd: StrokeCommand = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id,
+        groupId: id,
         tool: 'fill',
         color,
         size,

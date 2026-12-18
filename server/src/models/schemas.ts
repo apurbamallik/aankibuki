@@ -58,6 +58,8 @@ const DrawingLikeSchema = new Schema(
     drawerPlayerId: { type: String, default: null },
     playerId: { type: String, required: true },
     nickname: { type: String, required: true },
+    text: { type: String, default: '' },
+    targetPlayerId: { type: String, default: null },
     createdAt: { type: Date, required: true, index: true },
   },
   { timestamps: false, collection: 'DrawingLikes' },
