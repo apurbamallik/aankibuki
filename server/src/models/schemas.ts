@@ -48,6 +48,20 @@ const RoomSchema = new Schema(
   { timestamps: true, collection: 'Rooms' },
 );
 
+const DrawingLikeSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    roomId: { type: String, required: true, index: true },
+    roomCode: { type: String, required: true, index: true },
+    round: { type: Number, required: true },
+    drawerPlayerId: { type: String, default: null },
+    playerId: { type: String, required: true },
+    nickname: { type: String, required: true },
+    createdAt: { type: Date, required: true, index: true },
+  },
+  { timestamps: false, collection: 'DrawingLikes' },
+);
+
 const WordSchema = new Schema(
   {
     wordId: { type: String, required: true, unique: true, index: true },
@@ -155,6 +169,7 @@ export type AnyDoc = Record<string, unknown>;
 
 export const PlayerModel = getOrCreateModel<AnyDoc>('Players', PlayerSchema);
 export const RoomModel = getOrCreateModel<AnyDoc>('Rooms', RoomSchema);
+export const DrawingLikeModel = getOrCreateModel<AnyDoc>('DrawingLikes', DrawingLikeSchema);
 export const WordModel = getOrCreateModel<AnyDoc>('Words', WordSchema);
 export const WordUsageHistoryModel = getOrCreateModel<AnyDoc>(
   'WordUsageHistory',

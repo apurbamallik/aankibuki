@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 import { isMongoReady } from '../config/db.js';
-import { RoomModel } from '../models/schemas.js';
+import { DrawingLikeModel, RoomModel } from '../models/schemas.js';
 import { DataStore, dataStore as defaultStore } from '../repositories/dataStore.js';
 import {
   ChatMessage,
@@ -1450,9 +1450,7 @@ export class GameManager {
       room.drawingLikes.add(player.playerId);
       if (emoji === '👍') {
         const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
-        // Post the like independently of drawer lookup so every room member
-        // still sees the chat event if the drawer disconnected mid-turn.
-        this.emitRoomEvent(room.roomId, 'chat_message', {
+        const likeMessage: ChatMessage = {
           id: uuidv4(),
           playerId: player.playerId,
           nickname: player.nickname,
@@ -1460,10 +1458,30 @@ export class GameManager {
           type: 'like',
           ...(drawer ? { targetPlayerId: drawer.playerId } : {}),
           createdAt: Date.now(),
-        } satisfies ChatMessage);
+        };
+        // Keep an online audit record when MongoDB is configured, then deliver
+        // the dedicated event to every connected member of this room.
+        if (isMongoReady()) {
+          void DrawingLikeModel.create({
+            id: likeMessage.id,
+            roomId: room.roomId,
+            roomCode: room.roomCode,
+            round: room.currentRound,
+            drawerPlayerId: drawer?.playerId ?? null,
+            playerId: player.playerId,
+            nickname: player.nickname,
+            createdAt: new Date(likeMessage.createdAt),
+          }).catch((error: unknown) => {
+            console.warn('[DrawingLike] Could not persist like event:', error);
+          });
+        }
+        this.emitRoomEvent(room.roomId, 'drawing_liked', likeMessage);
+        // Keep generic chat clients compatible during staggered deployments.
+        this.emitRoomEvent(room.roomId, 'chat_message', likeMessage);
         if (drawer) {
           drawer.score += 10;
           drawer.roundScore += 10;
+          this.persistRoomMeta(room);
           this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
         }
       }

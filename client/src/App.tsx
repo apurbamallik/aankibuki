@@ -417,7 +417,9 @@ function MainApp() {
       if (activeCode) {
         localSqlite.enqueueChat(activeCode, msg);
       }
-      setChatMessages((prev) => [...prev.slice(-149), msg]);
+      setChatMessages((prev) => prev.some((existing) => existing.id === msg.id)
+        ? prev
+        : [...prev.slice(-149), msg]);
     };
 
     const onReaction = (r: FloatingReaction) => {
@@ -461,6 +463,7 @@ function MainApp() {
     socket.on('round_ended', onRoundEnded);
     socket.on('game_finished', onGameFinished);
     socket.on('chat_message', onChatMessage);
+    socket.on('drawing_liked', onChatMessage);
     socket.on('emoji_reaction', onReaction);
     socket.on('kicked', onKicked);
     socket.on('error_event', onErrorEvent);
@@ -483,6 +486,7 @@ function MainApp() {
       socket.off('round_ended', onRoundEnded);
       socket.off('game_finished', onGameFinished);
       socket.off('chat_message', onChatMessage);
+      socket.off('drawing_liked', onChatMessage);
       socket.off('emoji_reaction', onReaction);
       socket.off('kicked', onKicked);
       socket.off('error_event', onErrorEvent);
