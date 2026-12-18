@@ -60,22 +60,20 @@ function MessageBubble({
   );
 }
 
-function PlayerChatBubble({ text, messageId }: { text: string; messageId: string }) {
+function PlayerChatBubble({ text, messageId, durationMs }: { text: string; messageId: string; durationMs: number }) {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     setVisible(true);
-    const timeout = window.setTimeout(() => setVisible(false), 2_000);
+    const timeout = window.setTimeout(() => setVisible(false), durationMs);
     return () => window.clearTimeout(timeout);
-  }, [messageId]);
+  }, [durationMs, messageId]);
 
   if (!visible) return null;
   return (
-    <div className="flex min-w-0 justify-end" aria-label={`Player said: ${text}`}>
-      <span className="relative max-w-[82%] truncate rounded-xl rounded-br-sm border border-line/60 bg-white px-2 py-1 text-[10px] font-semibold leading-tight text-ink shadow-sm after:absolute after:-bottom-1 after:right-2 after:h-2 after:w-2 after:rotate-45 after:border-b after:border-r after:border-line/60 after:bg-white after:content-[''] sm:text-[11px]">
-        {text}
-      </span>
-    </div>
+    <span style={{ animationDuration: `${durationMs}ms` }} className="player-chat-bubble relative inline-block max-w-[76px] truncate rounded-md border border-line/60 bg-[#E5E5E5] px-2 py-1 text-[10px] font-semibold leading-tight text-ink before:absolute before:-left-1 before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-line/60 before:bg-[#E5E5E5] before:content-[''] sm:max-w-[96px] sm:text-[11px]" aria-label={`Player said: ${text}`}>
+      {text}
+    </span>
   );
 }
 
@@ -495,19 +493,13 @@ export function GameRoomView({
         const isMe = p.playerId === myPlayerId;
         const isDrawingNow = p.playerId === room.currentDrawerId && (room.status === 'drawing' || room.status === 'picking');
         const latestPlayerMessage = [...recentMsgs].reverse().find(
-          (message) => message.playerId === p.playerId && message.type !== 'system',
+          (message) => message.playerId === p.playerId && ['chat', 'guess_close', 'like', 'dislike'].includes(message.type),
         );
-        const bubbleText = latestPlayerMessage
-          ? latestPlayerMessage.type === 'like'
-            ? 'Liked the drawing 👍'
-            : latestPlayerMessage.type === 'dislike'
-              ? 'Disliked the drawing 👎'
-              : latestPlayerMessage.type === 'correct'
-                ? 'Guessed correctly!'
-                : latestPlayerMessage.type === 'guess_close'
-                  ? 'Too close!'
-                  : latestPlayerMessage.text
-          : '';
+        const bubbleText = latestPlayerMessage?.type === 'like'
+          ? 'Liked the drawing 👍'
+          : latestPlayerMessage?.type === 'dislike'
+            ? 'Disliked the drawing 👎'
+            : latestPlayerMessage?.text;
         const rowCls = p.hasGuessedThisTurn
           ? 'bg-patra/10 text-ink'
           : idx % 2 === 0
@@ -518,9 +510,6 @@ export function GameRoomView({
             key={p.playerId}
             className={`flex flex-col gap-1 rounded-xl border border-line/70 px-2 py-1.5 ${rowCls} ${p.connected ? '' : 'opacity-45'}`}
           >
-            {bubbleText && (
-              <PlayerChatBubble key={latestPlayerMessage!.id} messageId={latestPlayerMessage!.id} text={bubbleText} />
-            )}
             <div className="flex min-w-0 items-center justify-between gap-1.5">
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="w-5 shrink-0 font-display text-xs font-extrabold text-muted">#{idx + 1}</span>
@@ -547,6 +536,14 @@ export function GameRoomView({
                   )}
                   <AvatarSvg avatar={p.avatar} size={compact ? 28 : 34} />
                 </span>
+                {latestPlayerMessage && bubbleText && (
+                  <PlayerChatBubble
+                    key={latestPlayerMessage.id}
+                    messageId={latestPlayerMessage.id}
+                    text={bubbleText}
+                    durationMs={latestPlayerMessage.type === 'like' || latestPlayerMessage.type === 'dislike' ? 2_000 : 1_000}
+                  />
+                )}
               </div>
             </div>
           </li>

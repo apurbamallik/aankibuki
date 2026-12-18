@@ -493,6 +493,8 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 }
 .ribbon-gold { background: #ffc83d; color: #14213d; }
 .ribbon-navy { background: #14213d; color: #fff; }
+@keyframes player-chat-bubble { from { opacity: 1; transform: translateX(-4px) scale(.96); } 72% { opacity: 1; } to { opacity: 0; transform: translateX(3px) scale(.98); } }
+.player-chat-bubble { animation: player-chat-bubble 1s ease-out both; }
 @keyframes confetti-fall { from { transform: translateY(-20px) rotate(0); opacity: 0; } 10% { opacity: 1; } to { transform: translateY(110vh) rotate(540deg); opacity: 1; } }
 .confetti-bit { position: absolute; top: -20px; animation: confetti-fall linear infinite; }
 @keyframes confetti-board-burst { from { transform: translateY(-20px) rotate(0); opacity: 0; } 12% { opacity: 1; } to { transform: translateY(65dvh) rotate(540deg); opacity: 0; } }
