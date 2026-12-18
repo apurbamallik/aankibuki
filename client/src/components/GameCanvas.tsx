@@ -484,18 +484,33 @@ export function GameCanvas({
               ))}
             </div>
 
-            <label title="Adjust size or scroll over the canvas" className="order-last flex min-w-[96px] basis-full items-center gap-1.5 px-1 py-1 sm:order-none sm:max-w-[180px] sm:flex-1 sm:basis-auto">
+            <label title="Adjust size or scroll over the canvas" className="order-last flex min-w-[150px] basis-full items-center gap-2 px-1 py-1 sm:order-none sm:max-w-[220px] sm:flex-1 sm:basis-auto">
               <span className="sr-only">Brush size</span>
-              <span className="block h-1.5 w-1.5 rounded-full bg-ink" />
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface"
+                title={`${tool === 'eraser' ? 'Eraser' : 'Pen'} size ${size}px`}
+                aria-label={`${tool === 'eraser' ? 'Eraser' : 'Pen'} size preview, ${size} pixels`}
+              >
+                <span
+                  className="block shrink-0 rounded-full transition-[width,height,background-color] duration-100"
+                  style={{
+                    width: `${size}px`,
+                    height: `${size}px`,
+                    backgroundColor: tool === 'eraser' ? '#FFFFFF' : color,
+                    border: tool === 'eraser' ? '1px solid #64748B' : '1px solid rgb(20 33 61 / 0.35)',
+                  }}
+                />
+              </span>
               <input
                 type="range"
                 min={3}
                 max={38}
                 value={size}
                 onChange={(e) => setSize(Number(e.target.value))}
+                aria-valuetext={`${size} pixels`}
                 className="h-2 min-w-0 flex-1 cursor-pointer accent-[#2F6FD6]"
               />
-              <span className="block h-3.5 w-3.5 rounded-full bg-ink" />
+              <span className="w-6 shrink-0 text-right text-xs font-bold tabular-nums text-muted">{size}</span>
             </label>
 
             <div className="flex items-center gap-1">

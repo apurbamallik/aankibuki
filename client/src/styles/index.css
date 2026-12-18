@@ -489,6 +489,10 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-bulb { animation: ak-pulse-glow 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .shine { position: relative; overflow: hidden; }
 .shine::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .38), transparent); animation: ak-shine 3.4s ease-in-out infinite; pointer-events: none; }
+@keyframes ak-shine-soft { 0%,100% { opacity: .28; } 50% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) {
+  .create-room-shine::after { animation: ak-shine-soft 2.8s ease-in-out infinite !important; transform: translateX(55%) skewX(-18deg); }
+}
 .hover-wiggle:hover { animation: ak-wiggle .5s ease-in-out; }
 
 @keyframes ak-twinkle { 0%,100% { transform: scale(.7) rotate(0); opacity: .5; } 50% { transform: scale(1.15) rotate(20deg); opacity: 1; } }

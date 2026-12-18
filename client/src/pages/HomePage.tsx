@@ -333,7 +333,7 @@ export function HomePage({
                 type="button"
                 disabled={busy}
                 onClick={() => onCreatePrivateRoom(edition.region, edition.categories)}
-                className="shine flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-gradient-to-b from-[#1B2D55] to-[#111D37] px-5 py-3.5 font-display text-[17px] font-bold text-white shadow-[0_5px_0_#070D1C,0_10px_20px_rgba(20,33,61,0.18)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-[0_1px_0_#070D1C] disabled:opacity-55"
+                className="shine create-room-shine flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-gradient-to-b from-[#1B2D55] to-[#111D37] px-5 py-3.5 font-display text-[17px] font-bold text-white shadow-[0_5px_0_#070D1C,0_10px_20px_rgba(20,33,61,0.18)] transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5 active:shadow-[0_1px_0_#070D1C] disabled:opacity-55"
               >
                 <Play className="h-4 w-4 fill-current" />
                 Create Room

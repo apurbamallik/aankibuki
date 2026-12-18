@@ -214,7 +214,9 @@ export function LobbyView({
                 <option value="private">Private</option>
               </select>
               <span className="text-xs font-medium text-muted">
-                {room.isPublic ? 'Anyone can join through Play Public Adda.' : 'Join with the room code or invite link.'}
+                {room.isPublic
+                  ? 'Anyone can join through Play Public Adda.'
+                  : 'Private by default. Switch to Public here before the game starts.'}
               </span>
             </SettingRow>
             <SettingRow icon={<User className="h-4 w-4" />} label="Players">
