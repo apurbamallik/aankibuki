@@ -28,6 +28,18 @@ const PALETTE_COLORS = [
   '#FDBA74', // Peach
 ] as const;
 
+function getPaintCursor(tool: DrawTool): string {
+  if (tool === 'pencil') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="m4 28 4-10L22 4l7 7-14 14z" fill="#ffc83d" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m4 28 4-10 7 7z" fill="#fff3d6" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m8 18 7 7" stroke="#14213d" stroke-width="1.5"/></svg>';
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 4 28, crosshair`;
+  }
+  if (tool === 'eraser') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="m5 21 14-14q2-2 4 0l5 5q2 2 0 4L14 30q-2 2-4 0l-5-5q-2-2 0-4Z" fill="#ff8fb1" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m10 26 11-11" stroke="#fff" stroke-width="2"/></svg>';
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 16 18, crosshair`;
+  }
+  return 'crosshair';
+}
+
 interface GameCanvasProps {
   canDraw: boolean;
   strokes: StrokeCommand[];
@@ -181,6 +193,7 @@ export function GameCanvas({
   const [color, setColor] = useState<string>('#1E1B2E');
   const [size, setSize] = useState<number>(7);
   const drawingCursorRef = useRef<HTMLDivElement | null>(null);
+  const sizePreviewTimerRef = useRef<number | null>(null);
   const pointerPositionRef = useRef<{ clientX: number; clientY: number; pointerType: string } | null>(null);
   const canvasRectRef = useRef<{ left: number; top: number; width: number; height: number; frameLeft: number; frameTop: number } | null>(null);
   const cursorFrameRef = useRef<number | null>(null);
@@ -205,6 +218,17 @@ export function GameCanvas({
     }
     setTool(nextTool);
   }, []);
+
+  const showSizePreview = () => {
+    const cursor = drawingCursorRef.current;
+    if (!cursor) return;
+    cursor.dataset.sizePreview = 'true';
+    if (sizePreviewTimerRef.current !== null) window.clearTimeout(sizePreviewTimerRef.current);
+    sizePreviewTimerRef.current = window.setTimeout(() => {
+      cursor.removeAttribute('data-size-preview');
+      sizePreviewTimerRef.current = null;
+    }, 900);
+  };
 
   const syncDrawingCursor = useCallback(() => {
     const cursor = drawingCursorRef.current;
@@ -338,6 +362,7 @@ export function GameCanvas({
       if (tool === 'fill' || e.deltaY === 0) return;
       e.preventDefault();
       setSize((current) => Math.max(3, Math.min(38, current + (e.deltaY < 0 ? 2 : -2))));
+      showSizePreview();
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
@@ -536,7 +561,8 @@ export function GameCanvas({
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
           aria-label="Drawing canvas"
-          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable cursor-none' : 'cursor-default'}`}
+          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable' : 'cursor-default'}`}
+          style={canDraw ? { cursor: getPaintCursor(tool) } : undefined}
         />
         {canDraw && (
           <div
