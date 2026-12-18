@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, Clock, Copy, Eye, Gamepad2, Gauge, HelpCircle, Layers, Pencil, Plus, Repeat, Rocket, Settings, Share2, User, UserX } from 'lucide-react';
 import yellowTaxiPng from '../assets/ui/yellow-taxi.png';
 import type { GameMode, PlayerAvatar, PublicRoomSnapshot, RoomSettings } from '../types';
@@ -47,6 +47,14 @@ export function LobbyView({
   const [showSettings, setShowSettings] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [customDraft, setCustomDraft] = useState(room.settings.customWords.join(', '));
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (!room.publicStartAt) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [room.publicStartAt]);
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -95,6 +103,13 @@ export function LobbyView({
       </header>
 
       <main className="relative z-10 mx-auto grid max-w-5xl gap-3 px-4 pt-2.5 sm:px-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+        {room.isPublic && (
+          <div role="status" className="rounded-2xl border border-line bg-surface px-4 py-3 text-center font-display text-sm font-extrabold text-ink md:col-span-2">
+            {room.publicStartAt
+              ? `Public game starts in ${Math.max(1, Math.ceil((room.publicStartAt - now) / 1000))}s`
+              : 'Waiting for another player to start the public game'}
+          </div>
+        )}
         {errorBanner && (
           <div role="alert" className="rounded-2xl bg-alta-soft px-4 py-2 text-sm font-bold text-alta-deep md:col-span-2">
             {errorBanner}
@@ -165,6 +180,39 @@ export function LobbyView({
             ))}
           </ul>
         </section>
+
+        <div className="md:col-span-2">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <img src={yellowTaxiPng} alt="" aria-hidden="true" className="ak-bob hidden h-12 w-auto shrink-0 object-contain sm:block" />
+            <div className="flex-1">
+              {isHost ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={!canStart}
+                    onClick={() => {
+                      applyCustom();
+                      onStartGame();
+                    }}
+                    className={`btn btn-gold w-full py-3 text-xl ${canStart ? 'ak-glow' : ''}`}
+                  >
+                    <Rocket className="h-5 w-5" /> Start Game
+                  </button>
+                  {!canStart && <p className="mt-1 text-center text-xs font-semibold text-muted">You need at least 2 players to start.</p>}
+                </>
+              ) : (
+                <>
+                  {!me?.isSpectator && (
+                    <button type="button" onClick={onToggleReady} className={`btn w-full py-3 text-xl ${me?.isReady ? 'btn-outline' : 'btn-gold'}`}>
+                      {me?.isReady ? 'Ready — tap to undo' : "I'm Ready"}
+                    </button>
+                  )}
+                  <p className="mt-1 text-center text-xs font-semibold text-muted">{room.isPublic ? 'Public games start automatically.' : 'The host starts the game.'}</p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
 
         <section className="panel space-y-2 p-3 animate-rise md:col-span-2" style={{ animationDelay: '100ms' }} aria-labelledby="rules-h">
           <div className="flex items-center justify-between">
@@ -304,38 +352,6 @@ export function LobbyView({
           </div>
         </section>
 
-        <div className="md:col-span-2">
-          <div className="mx-auto flex max-w-xl items-center gap-3">
-            <img src={yellowTaxiPng} alt="" aria-hidden="true" className="ak-bob hidden h-12 w-auto shrink-0 object-contain sm:block" />
-            <div className="flex-1">
-              {isHost ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={!canStart}
-                    onClick={() => {
-                      applyCustom();
-                      onStartGame();
-                    }}
-                    className={`btn btn-gold w-full py-3 text-xl ${canStart ? 'ak-glow' : ''}`}
-                  >
-                    <Rocket className="h-5 w-5" /> Start Game
-                  </button>
-                  {!canStart && <p className="mt-1 text-center text-xs font-semibold text-muted">You need at least 2 players to start.</p>}
-                </>
-              ) : (
-                <>
-                  {!me?.isSpectator && (
-                    <button type="button" onClick={onToggleReady} className={`btn w-full py-3 text-xl ${me?.isReady ? 'btn-outline' : 'btn-gold'}`}>
-                      {me?.isReady ? 'Ready — tap to undo' : "I'm Ready"}
-                    </button>
-                  )}
-                  <p className="mt-1 text-center text-xs font-semibold text-muted">The host starts the game.</p>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
       </main>
 
       <ProfileModal open={showProfile} nickname={me?.nickname ?? ''} avatar={me?.avatar ?? room.players[0]!.avatar} onSave={onUpdateProfile} onClose={() => setShowProfile(false)} />

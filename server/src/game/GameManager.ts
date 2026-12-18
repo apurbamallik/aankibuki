@@ -101,6 +101,8 @@ export interface RoomRuntime {
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
   drawingLikes: Set<string>;
+  publicStartAt: number | null;
+  publicStartTimer: NodeJS.Timeout | null;
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
@@ -277,6 +279,7 @@ export class GameManager {
       roomId: room.roomId,
       roomCode: room.roomCode,
       isPublic: room.isPublic,
+      publicStartAt: room.publicStartAt,
       hostId: room.hostId,
       status: room.status,
       settings:
@@ -418,6 +421,8 @@ export class GameManager {
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
       drawingLikes: new Set(),
+      publicStartAt: null,
+      publicStartTimer: null,
       phaseTimer: null,
       transitionTimer: null,
       disconnectTimers: new Map(),
@@ -441,26 +446,20 @@ export class GameManager {
   }): { room: PublicRoomSnapshot; playerId: string; joinedExisting: boolean } {
     const preferredRegion = params.region ?? 'Both';
 
-    // Prefer waiting public rooms with space, then active non-finished public rooms with space
-    let target: RoomRuntime | null = null;
-    for (const room of this.rooms.values()) {
-      if (!room.isPublic) continue;
-      if (room.status === 'finished') continue;
-      const activeCount = room.players.filter((p) => !p.isSpectator).length;
-      if (activeCount >= room.settings.maxPlayers) continue;
-      if (
-        preferredRegion !== 'Both' &&
-        room.settings.region !== 'Both' &&
-        room.settings.region !== preferredRegion
-      ) {
-        continue;
-      }
-      if (!target || (room.status === 'waiting' && target.status !== 'waiting')) {
-        target = room;
-      }
-    }
-
-    if (target) {
+    const candidates = [...this.rooms.values()].filter((room) => {
+      if (!room.isPublic || room.status === 'finished') return false;
+      const existing = params.playerId && room.players.some((p) => p.playerId === params.playerId);
+      return existing || room.players.filter((p) => !p.isSpectator).length < room.settings.maxPlayers;
+    });
+    const rank = (room: RoomRuntime) => {
+      const reconnect = params.playerId && room.players.some((p) => p.playerId === params.playerId) ? 1 : 0;
+      const running = room.status === 'waiting' ? 0 : 1;
+      const regionMatch = preferredRegion === 'Both' || room.settings.region === 'Both' || room.settings.region === preferredRegion ? 1 : 0;
+      const connected = room.players.filter((p) => !p.isSpectator && p.connected).length;
+      return reconnect * 10000 + running * 1000 + regionMatch * 100 + connected;
+    };
+    candidates.sort((a, b) => rank(b) - rank(a));
+    for (const target of candidates) {
       const res = this.joinRoom({
         socketId: params.socketId,
         roomCode: target.roomCode,
@@ -557,6 +556,8 @@ export class GameManager {
         }
       }
 
+      this.refreshPublicStart(room);
+
       return {
         ok: true,
         room: this.toPublicSnapshot(room),
@@ -607,6 +608,7 @@ export class GameManager {
       }
     }
     this.socketMember.set(params.socketId, { roomId, playerId });
+    this.refreshPublicStart(room);
     this.persistRoomMeta(room);
 
     return {
@@ -738,6 +740,38 @@ export class GameManager {
       return { ok: false, error: 'At least 2 connected players are required to start' };
     }
 
+    this.beginRoomGame(room, activePlayers);
+    return { ok: true };
+  }
+
+  private refreshPublicStart(room: RoomRuntime): void {
+    if (!room.isPublic || room.status !== 'waiting') return;
+    const activePlayers = room.players.filter((p) => !p.isSpectator && p.connected);
+    if (activePlayers.length < 2) {
+      if (room.publicStartTimer) {
+        clearTimeout(room.publicStartTimer);
+        room.publicStartTimer = null;
+        room.publicStartAt = null;
+        this.emitRoomEvent(room.roomId, 'room_updated', this.toPublicSnapshot(room));
+      }
+      return;
+    }
+    if (room.publicStartTimer) return;
+    room.publicStartAt = Date.now() + 10_000;
+    room.publicStartTimer = setTimeout(() => {
+      room.publicStartTimer = null;
+      room.publicStartAt = null;
+      const connected = room.players.filter((p) => !p.isSpectator && p.connected);
+      if (this.rooms.has(room.roomId) && room.status === 'waiting' && connected.length >= 2) {
+        this.beginRoomGame(room, connected);
+      }
+    }, 10_000);
+    room.publicStartTimer.unref();
+    this.emitRoomEvent(room.roomId, 'room_updated', this.toPublicSnapshot(room));
+  }
+
+  private beginRoomGame(room: RoomRuntime, activePlayers: RoomPlayer[]): void {
+
     this.clearRoomTimers(room);
     room.currentRound = 1;
     room.totalRounds = room.settings.rounds;
@@ -760,7 +794,6 @@ export class GameManager {
     });
 
     this.beginWordSelectionTurn(room);
-    return { ok: true };
   }
 
   playAgain(socketId: string): { ok: boolean; error?: string } {
@@ -768,6 +801,11 @@ export class GameManager {
   }
 
   private clearRoomTimers(room: RoomRuntime): void {
+    if (room.publicStartTimer) {
+      clearTimeout(room.publicStartTimer);
+      room.publicStartTimer = null;
+      room.publicStartAt = null;
+    }
     if (room.phaseTimer) {
       clearInterval(room.phaseTimer);
       room.phaseTimer = null;
@@ -1472,6 +1510,7 @@ export class GameManager {
     player.connected = false;
     player.socketId = null;
     player.disconnectedAt = Date.now();
+    this.refreshPublicStart(room);
 
     const pRecord = this.store.getPlayer(player.playerId);
     if (pRecord) {
@@ -1547,6 +1586,8 @@ export class GameManager {
         this.broadcastSystemMessage(room, `${nextHost.nickname} is now the room host!`);
       }
     }
+
+    this.refreshPublicStart(room);
 
     this.emitRoomEvent(room.roomId, 'player_left', {
       playerId,

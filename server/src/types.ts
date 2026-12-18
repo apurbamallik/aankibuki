@@ -149,6 +149,7 @@ export interface PublicRoomSnapshot {
   roomId: string;
   roomCode: string;
   isPublic: boolean;
+  publicStartAt?: number | null;
   hostId: string;
   status: RoomStatus;
   settings: RoomSettings;
