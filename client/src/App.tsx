@@ -705,21 +705,29 @@ function MainApp() {
         });
       }}
       onLikeDrawing={(onResult) => {
-        socket.timeout(5000).emit(
-          'like_drawing',
-          {},
-          (error: Error | null, response: { ok?: boolean; message?: ChatMessage } | undefined) => {
-            if (error || !response?.ok || !response.message) {
-              onResult(false);
-              return;
-            }
+        const finish = (response?: { ok?: boolean; message?: ChatMessage }) => {
+          if (response?.message) {
             localSqlite.enqueueChat(room.roomCode, response.message);
             setChatMessages((prev) => prev.some((message) => message.id === response.message!.id)
               ? prev
               : [...prev.slice(-149), response.message!]);
-            onResult(true);
-          },
-        );
+          }
+          onResult(response?.ok === true);
+        };
+        // Use the shared reaction event first; its 👍 path is handled by the
+        // server's same idempotent like logic. Fall back to the legacy event
+        // for servers that don't acknowledge the shared event yet.
+        socket.timeout(8000).emit('send_reaction', { emoji: '👍' },
+          (error: Error | null, response: { ok?: boolean; message?: ChatMessage } | undefined) => {
+            if (!error && response?.ok) {
+              finish(response);
+              return;
+            }
+            socket.timeout(8000).emit('like_drawing', {},
+              (retryError: Error | null, retryResponse: { ok?: boolean; message?: ChatMessage } | undefined) => {
+                finish(retryError ? undefined : retryResponse);
+              });
+          });
       }}
       onSendReaction={(emoji, onResult) => {
         socket.timeout(5000).emit('send_reaction', { emoji }, (error: Error | null, response: { ok?: boolean } | undefined) => {
