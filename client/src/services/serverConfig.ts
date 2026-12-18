@@ -3,6 +3,8 @@ import { safeLocalGet, safeLocalSet } from '../utils/safeStorage';
 const STORAGE_KEY = 'aankibuki_server_url';
 
 export const BACKEND_MISSING_CODE = 'BACKEND_URL_MISSING';
+export const DEFAULT_PRODUCTION_BACKEND_URL = 'https://aankibuki.onrender.com';
+export const SERVER_CHANGED_EVENT = 'aankibuki:server-changed';
 
 const ENV_RAW_URL =
   (import.meta.env.VITE_SOCKET_URL as string | undefined) ||
@@ -37,7 +39,19 @@ function readQueryServerParam(): string {
 
 let queryOverrideUrl = readQueryServerParam();
 
-export const SERVER_CHANGED_EVENT = 'aankibuki:server-changed';
+export function isStaticOnlyHostname(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.github.io') ||
+    host.endsWith('.surge.sh') ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com')
+  );
+}
 
 export function getConfiguredExternalBackendUrl(): string {
   if (queryOverrideUrl) return queryOverrideUrl;
@@ -46,7 +60,12 @@ export function getConfiguredExternalBackendUrl(): string {
     const norm = normalizeServerUrl(stored);
     if (norm) return norm;
   }
-  return normalizeServerUrl(ENV_RAW_URL);
+  const envUrl = normalizeServerUrl(ENV_RAW_URL);
+  if (envUrl) return envUrl;
+  if (isStaticOnlyHostname()) {
+    return DEFAULT_PRODUCTION_BACKEND_URL;
+  }
+  return '';
 }
 
 export function getBackendBaseUrl(): string {
@@ -80,25 +99,11 @@ export function setCustomServerUrl(rawUrl: string): string {
   return normalized;
 }
 
-export function isStaticOnlyHostname(): boolean {
-  if (typeof window === 'undefined') return false;
-  const host = window.location.hostname.toLowerCase();
-  return (
-    host.endsWith('.vercel.app') ||
-    host.endsWith('.netlify.app') ||
-    host.endsWith('.pages.dev') ||
-    host.endsWith('.github.io') ||
-    host.endsWith('.surge.sh') ||
-    host.endsWith('.web.app') ||
-    host.endsWith('.firebaseapp.com')
-  );
-}
-
 export type BackendProbeResult = 'ok' | 'missing' | 'waking';
 
 export async function probeBackendStatus(
   baseUrl: string,
-  timeoutMs = 4500,
+  timeoutMs = 5000,
 ): Promise<BackendProbeResult> {
   if (!baseUrl || typeof fetch !== 'function') return 'missing';
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;

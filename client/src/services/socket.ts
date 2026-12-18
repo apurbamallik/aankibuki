@@ -38,14 +38,13 @@ export function resetSocketConnection(): Socket {
   return getSocket();
 }
 
-async function ensureSocketConnected(socket: Socket, maxWaitMs = 55_000): Promise<void> {
+async function ensureSocketConnected(socket: Socket, maxWaitMs = 60_000): Promise<void> {
   if (socket.connected) return;
 
   const base = getBackendBaseUrl();
   const hasExternal = Boolean(getConfiguredExternalBackendUrl());
 
-  // Probe /api/health immediately to wake cold-started backends (e.g. Render free tier)
-  // and distinguish a static-only host from a booting Node backend.
+  // Ping /api/health immediately so sleeping free-tier backends (Render) wake up quickly
   let healthPromise = probeBackendStatus(base, 5000);
 
   if (!socket.active) {
@@ -91,14 +90,14 @@ async function ensureSocketConnected(socket: Socket, maxWaitMs = 55_000): Promis
           failWith(BACKEND_MISSING_CODE);
           return;
         }
-        if (errCount >= 18) {
+        if (errCount >= 20) {
           failWith(`Unable to reach game server (${err.message}). Please try again.`);
         }
       });
     };
 
     const timer = setTimeout(() => {
-      failWith('Game server is still waking up or unreachable. Please tap Create Room again.');
+      failWith('Game server is waking up (Render free tier). Please tap Create Room again.');
     }, maxWaitMs);
 
     socket.on('connect', onConnect);
@@ -112,7 +111,7 @@ export async function emitWithAck<T extends Record<string, unknown>>(
   timeoutMs = 15_000,
 ): Promise<T> {
   const socket = getSocket();
-  await ensureSocketConnected(socket, 55_000);
+  await ensureSocketConnected(socket, 60_000);
 
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
