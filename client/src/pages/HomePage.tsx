@@ -29,7 +29,7 @@ interface HomePageProps {
 /** Atmospheric Kolkata heritage backdrop silhouettes (Victoria Memorial & colonnade domes). */
 function SkyCloud({ className, second = false }: { className: string; second?: boolean }) {
   return (
-    <svg viewBox="0 0 120 70" className={className} fill="#FFF2CF" stroke="#F2CC78" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 120 70" className={className} fill="#FFFDF7" stroke="none">
       {second ? (
         <path d="M14 55C7 55 4 50 6 44c2-6 8-9 15-8 3-15 15-22 28-18 8 2 13 9 14 18 8-8 22-7 27 3 10-2 19 4 19 12 0 7-6 11-14 11H15c-6 0-9-3-9-7" />
       ) : (
@@ -47,11 +47,11 @@ function HeritageBackdrop() {
       <KashfulDecor className="ak-kashful-landing" />
       {/* Drifting clouds */}
       <SkyCloud
-        className="ak-sky-cloud absolute left-[4%] top-[19%] w-24 opacity-60 dark:opacity-30"
+        className="ak-sky-cloud absolute left-[4%] top-[19%] w-24 opacity-75 dark:opacity-45"
       />
       <SkyCloud
         second
-        className="ak-sky-cloud ak-sky-cloud--slow absolute left-[32%] top-[15%] w-28 opacity-60 dark:opacity-30"
+        className="ak-sky-cloud ak-sky-cloud--slow absolute left-[32%] top-[15%] w-28 opacity-75 dark:opacity-45"
       />
 
       {/* Left Victoria Memorial & tree silhouette */}

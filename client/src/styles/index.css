@@ -455,8 +455,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  /* Keep the landing clouds visible when reduced motion short-circuits animations. */
-  .ak-sky-cloud { animation: none !important; transform: none !important; }
+  /* Keep the user-requested sky drift slow and continuous on every device. */
+  .ak-sky-cloud { animation: ak-cloud-cross-sky 86s linear infinite !important; }
+  .ak-sky-cloud--slow { animation-duration: 112s !important; animation-delay: -48s !important; }
   /* Keep the Create Room button visibly highlighted when motion is reduced. */
   .shine::after { animation: none !important; transform: translateX(55%) skewX(-18deg); opacity: 0.8; }
   /* Keep the slow decorative hero motion consistent across laptop and mobile. */
@@ -597,7 +598,7 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-bulb-glow { animation: ak-bulb-glow 2.4s ease-in-out infinite; }
 .ak-cloud-drift { animation: ak-cloud-drift 11s ease-in-out infinite; }
 .ak-cloud-drift-slow { animation: ak-cloud-drift 15s ease-in-out infinite reverse; }
-.ak-sky-cloud { animation: ak-cloud-cross-sky 86s linear infinite; will-change: transform; }
+.ak-sky-cloud { animation: ak-cloud-cross-sky 86s linear infinite; filter: drop-shadow(0 3px 4px rgb(203 173 111 / .18)); will-change: transform; }
 .ak-sky-cloud--slow { animation-duration: 112s; animation-delay: -48s; }
 .ak-hero-float { animation: ak-hero-float 5.2s ease-in-out infinite; }
 
