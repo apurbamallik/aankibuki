@@ -112,6 +112,19 @@
   filter: saturate(0.8);
 }
 
+@media (min-width: 768px) {
+  /* Leave enough viewport height for the drawing controls to stay visible. */
+  .game-board-area .drawing-board-frame {
+    max-width: min(100%, calc((100dvh - 260px) * 1.515));
+    margin-inline: auto;
+  }
+
+  .game-board-area .drawing-toolbar {
+    position: relative;
+    z-index: 2;
+  }
+}
+
 @media (max-width: 480px) {
   .home-header {
     gap: 4px;

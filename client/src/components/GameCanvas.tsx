@@ -432,7 +432,7 @@ export function GameCanvas({
       {canDraw && (
         <div className="drawing-toolbar panel flex flex-col gap-2 p-2 sm:p-2.5">
           {/* Palette strip */}
-          <div className="scroll-thin flex items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:justify-center sm:gap-1" role="group" aria-label="Colours">
+          <div className="scroll-thin flex flex-nowrap items-center gap-1 overflow-x-auto px-1 py-1 xl:flex-wrap xl:justify-center" role="group" aria-label="Colours">
             {PALETTE_COLORS.map((c) => (
               <button
                 key={c}
