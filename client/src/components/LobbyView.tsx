@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, Clock, Copy, Eye, Gamepad2, Gauge, HelpCircle, Layers, Pencil, Plus, Repeat, Rocket, Settings, Share2, User, UserX } from 'lucide-react';
 import yellowTaxiPng from '../assets/ui/yellow-taxi.png';
 import type { GameMode, PlayerAvatar, PublicRoomSnapshot, RoomSettings } from '../types';
@@ -10,8 +10,8 @@ interface LobbyViewProps {
   room: PublicRoomSnapshot;
   myPlayerId: string;
   errorBanner: string | null;
-  onToggleReady: () => void;
   onUpdateSettings: (patch: Partial<RoomSettings>) => void;
+  onSetVisibility: (isPublic: boolean) => void;
   onUpdateProfile: (nickname: string, avatar: PlayerAvatar) => void;
   onStartGame: () => void;
   onKickPlayer: (targetId: string) => void;
@@ -36,8 +36,8 @@ export function LobbyView({
   room,
   myPlayerId,
   errorBanner,
-  onToggleReady,
   onUpdateSettings,
+  onSetVisibility,
   onUpdateProfile,
   onStartGame,
   onKickPlayer,
@@ -47,14 +47,6 @@ export function LobbyView({
   const [showSettings, setShowSettings] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [customDraft, setCustomDraft] = useState(room.settings.customWords.join(', '));
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    if (!room.publicStartAt) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, [room.publicStartAt]);
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
   const isHost = room.hostId === myPlayerId;
@@ -105,9 +97,7 @@ export function LobbyView({
       <main className="relative z-10 mx-auto grid max-w-5xl gap-3 px-4 pt-2.5 sm:px-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         {room.isPublic && (
           <div role="status" className="rounded-2xl border border-line bg-surface px-4 py-3 text-center font-display text-sm font-extrabold text-ink md:col-span-2">
-            {room.publicStartAt
-              ? `Public game starts in ${Math.max(1, Math.ceil((room.publicStartAt - now) / 1000))}s`
-              : 'Waiting for another player to start the public game'}
+            Waiting for the host to start the public game
           </div>
         )}
         {errorBanner && (
@@ -153,10 +143,8 @@ export function LobbyView({
                     <span className="text-muted">Away</span>
                   ) : p.isHost ? (
                     <span className="text-muted">(Host)</span>
-                  ) : p.isReady ? (
-                    <span className="text-patra">Ready</span>
                   ) : (
-                    <span className="text-muted">Not ready</span>
+                    <span className="text-muted">Player</span>
                   )}
                 </p>
                 {isHost && p.playerId !== myPlayerId && (
@@ -201,14 +189,7 @@ export function LobbyView({
                   {!canStart && <p className="mt-1 text-center text-xs font-semibold text-muted">You need at least 2 players to start.</p>}
                 </>
               ) : (
-                <>
-                  {!me?.isSpectator && (
-                    <button type="button" onClick={onToggleReady} className={`btn w-full py-3 text-xl ${me?.isReady ? 'btn-outline' : 'btn-gold'}`}>
-                      {me?.isReady ? 'Ready — tap to undo' : "I'm Ready"}
-                    </button>
-                  )}
-                  <p className="mt-1 text-center text-xs font-semibold text-muted">{room.isPublic ? 'Public games start automatically.' : 'The host starts the game.'}</p>
-                </>
+                <p className="text-center text-sm font-semibold text-muted">Waiting for the host to start the game.</p>
               )}
             </div>
           </div>
@@ -222,6 +203,20 @@ export function LobbyView({
             {!isHost && <span className="text-xs font-bold text-muted">Only the host can change these</span>}
           </div>
           <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <SettingRow icon={<Eye className="h-4 w-4" />} label="Room visibility">
+              <select
+                className={selectCls}
+                disabled={!isHost}
+                value={room.isPublic ? 'public' : 'private'}
+                onChange={(e) => onSetVisibility(e.target.value === 'public')}
+              >
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </select>
+              <span className="text-xs font-medium text-muted">
+                {room.isPublic ? 'Anyone can join through Play Public Adda.' : 'Join with the room code or invite link.'}
+              </span>
+            </SettingRow>
             <SettingRow icon={<User className="h-4 w-4" />} label="Players">
               <select
                 className={selectCls}

@@ -234,6 +234,16 @@ export function registerSocketHandlers(io: Server, gameManager: GameManager): vo
       replyAck(ack, snap ? { ok: true, room: snap } : { ok: false, error: 'Not in a room' });
     });
 
+    socket.on('set_room_visibility', (raw: unknown, ack?: unknown) => {
+      if (typeof raw !== 'boolean') {
+        replyAck(ack, { ok: false, error: 'Invalid room visibility' });
+        return;
+      }
+      const res = gameManager.setRoomVisibility(socket.id, raw);
+      replyAck(ack, res);
+      if (!res.ok) socket.emit('error_event', { error: res.error });
+    });
+
     socket.on('update_settings', (raw: unknown, ack?: unknown) => {
       if (typeof raw !== 'object' || raw === null) {
         replyAck(ack, { ok: false, error: 'Invalid settings object' });

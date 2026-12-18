@@ -101,8 +101,6 @@ export interface RoomRuntime {
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
   drawingLikes: Set<string>;
-  publicStartAt: number | null;
-  publicStartTimer: NodeJS.Timeout | null;
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
@@ -279,7 +277,6 @@ export class GameManager {
       roomId: room.roomId,
       roomCode: room.roomCode,
       isPublic: room.isPublic,
-      publicStartAt: room.publicStartAt,
       hostId: room.hostId,
       status: room.status,
       settings:
@@ -421,8 +418,6 @@ export class GameManager {
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
       drawingLikes: new Set(),
-      publicStartAt: null,
-      publicStartTimer: null,
       phaseTimer: null,
       transitionTimer: null,
       disconnectTimers: new Map(),
@@ -556,7 +551,6 @@ export class GameManager {
         }
       }
 
-      this.refreshPublicStart(room);
 
       return {
         ok: true,
@@ -608,7 +602,6 @@ export class GameManager {
       }
     }
     this.socketMember.set(params.socketId, { roomId, playerId });
-    this.refreshPublicStart(room);
     this.persistRoomMeta(room);
 
     return {
@@ -652,6 +645,19 @@ export class GameManager {
     this.ensurePlayerRecord(ctx.player.playerId, ctx.player.nickname, ctx.player.avatar);
     this.emitRoomEvent(ctx.room.roomId, 'room_updated', this.toPublicSnapshot(ctx.room));
     return this.toPublicSnapshot(ctx.room);
+  }
+
+  setRoomVisibility(socketId: string, isPublic: boolean): { ok: boolean; error?: string } {
+    const ctx = this.getSocketContext(socketId);
+    if (!ctx) return { ok: false, error: 'Not in a room' };
+    if (ctx.player.playerId !== ctx.room.hostId) return { ok: false, error: 'Only the host can change room visibility' };
+    if (ctx.room.status !== 'waiting' && ctx.room.status !== 'finished') {
+      return { ok: false, error: 'Cannot change room visibility during a game' };
+    }
+    ctx.room.isPublic = isPublic;
+    this.persistRoomMeta(ctx.room);
+    this.emitRoomEvent(ctx.room.roomId, 'room_updated', this.toPublicSnapshot(ctx.room));
+    return { ok: true };
   }
 
   updateSettings(
@@ -744,32 +750,6 @@ export class GameManager {
     return { ok: true };
   }
 
-  private refreshPublicStart(room: RoomRuntime): void {
-    if (!room.isPublic || room.status !== 'waiting') return;
-    const activePlayers = room.players.filter((p) => !p.isSpectator && p.connected);
-    if (activePlayers.length < 2) {
-      if (room.publicStartTimer) {
-        clearTimeout(room.publicStartTimer);
-        room.publicStartTimer = null;
-        room.publicStartAt = null;
-        this.emitRoomEvent(room.roomId, 'room_updated', this.toPublicSnapshot(room));
-      }
-      return;
-    }
-    if (room.publicStartTimer) return;
-    room.publicStartAt = Date.now() + 10_000;
-    room.publicStartTimer = setTimeout(() => {
-      room.publicStartTimer = null;
-      room.publicStartAt = null;
-      const connected = room.players.filter((p) => !p.isSpectator && p.connected);
-      if (this.rooms.has(room.roomId) && room.status === 'waiting' && connected.length >= 2) {
-        this.beginRoomGame(room, connected);
-      }
-    }, 10_000);
-    room.publicStartTimer.unref();
-    this.emitRoomEvent(room.roomId, 'room_updated', this.toPublicSnapshot(room));
-  }
-
   private beginRoomGame(room: RoomRuntime, activePlayers: RoomPlayer[]): void {
 
     this.clearRoomTimers(room);
@@ -801,11 +781,6 @@ export class GameManager {
   }
 
   private clearRoomTimers(room: RoomRuntime): void {
-    if (room.publicStartTimer) {
-      clearTimeout(room.publicStartTimer);
-      room.publicStartTimer = null;
-      room.publicStartAt = null;
-    }
     if (room.phaseTimer) {
       clearInterval(room.phaseTimer);
       room.phaseTimer = null;
@@ -1260,7 +1235,7 @@ export class GameManager {
     return { ok: true };
   }
 
-  handleUndoStroke(socketId: string): { ok: boolean; error?: string } {
+  handleUndoStroke(socketId: string): { ok: boolean; error?: string; canvasHistory?: StrokeCommand[] } {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'Not in a room' };
     if (ctx.room.status !== 'drawing' || ctx.player.playerId !== ctx.room.currentDrawerId) {
@@ -1268,14 +1243,16 @@ export class GameManager {
     }
 
     const last = ctx.room.canvasHistory.pop();
+    if (!last) return { ok: true, canvasHistory: [...ctx.room.canvasHistory] };
     if (last?.groupId) {
       while (ctx.room.canvasHistory[ctx.room.canvasHistory.length - 1]?.groupId === last.groupId) ctx.room.canvasHistory.pop();
     }
     this.emitRoomEvent(ctx.room.roomId, 'drawing_update', {
       action: 'undo',
-      canvasHistory: ctx.room.canvasHistory,
+      removedStrokeId: last.id,
+      removedGroupId: last.groupId,
     });
-    return { ok: true };
+    return { ok: true, canvasHistory: [...ctx.room.canvasHistory] };
   }
 
   handleClearCanvas(socketId: string): { ok: boolean; error?: string } {
@@ -1286,10 +1263,7 @@ export class GameManager {
     }
 
     ctx.room.canvasHistory = [];
-    this.emitRoomEvent(ctx.room.roomId, 'drawing_update', {
-      action: 'clear',
-      canvasHistory: [],
-    });
+    this.io?.to(ctx.room.roomId).except(socketId).emit('drawing_update', { action: 'clear', canvasHistory: [] });
     return { ok: true };
   }
 
@@ -1510,7 +1484,6 @@ export class GameManager {
     player.connected = false;
     player.socketId = null;
     player.disconnectedAt = Date.now();
-    this.refreshPublicStart(room);
 
     const pRecord = this.store.getPlayer(player.playerId);
     if (pRecord) {
@@ -1587,7 +1560,6 @@ export class GameManager {
       }
     }
 
-    this.refreshPublicStart(room);
 
     this.emitRoomEvent(room.roomId, 'player_left', {
       playerId,

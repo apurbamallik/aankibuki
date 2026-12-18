@@ -312,6 +312,8 @@ function MainApp() {
       action: 'stroke' | 'undo' | 'clear';
       stroke?: StrokeCommand;
       canvasHistory?: StrokeCommand[];
+      removedStrokeId?: string;
+      removedGroupId?: string;
     }) => {
       setRoom((prev) => {
         if (!prev) return prev;
@@ -319,6 +321,14 @@ function MainApp() {
           return {
             ...prev,
             canvasHistory: [...prev.canvasHistory, payload.stroke],
+          };
+        }
+        if (payload.action === 'undo' && payload.removedStrokeId) {
+          return {
+            ...prev,
+            canvasHistory: prev.canvasHistory.filter((stroke) => payload.removedGroupId
+              ? stroke.groupId !== payload.removedGroupId
+              : stroke.id !== payload.removedStrokeId),
           };
         }
         return {
@@ -635,8 +645,8 @@ function MainApp() {
         room={room}
         myPlayerId={myPlayerId}
         errorBanner={errorBanner}
-        onToggleReady={() => socket.emit('player_ready')}
         onUpdateSettings={(patch: Partial<RoomSettings>) => socket.emit('update_settings', patch)}
+        onSetVisibility={(isPublic) => socket.emit('set_room_visibility', isPublic)}
         onUpdateProfile={(nextNick, nextAv) => {
           setNickname(nextNick);
           setAvatar(nextAv);
@@ -661,14 +671,10 @@ function MainApp() {
       onSelectWord={(wordId) => socket.emit('select_word', { wordId })}
       onEmitStroke={handleEmitStroke}
       onUndoStroke={() => {
-        setRoom((prev) => {
-          if (!prev) return prev;
-          const history = [...prev.canvasHistory];
-          const last = history.pop();
-          if (last?.groupId) while (history[history.length - 1]?.groupId === last.groupId) history.pop();
-          return { ...prev, canvasHistory: history };
+        socket.emit('undo_stroke', undefined, (res: { ok?: boolean; canvasHistory?: StrokeCommand[] }) => {
+          if (!res?.ok || !res.canvasHistory) return;
+          setRoom((prev) => prev ? { ...prev, canvasHistory: res.canvasHistory! } : prev);
         });
-        socket.emit('undo_stroke');
       }}
       onClearCanvas={() => {
         setRoom((prev) => prev ? { ...prev, canvasHistory: [] } : prev);

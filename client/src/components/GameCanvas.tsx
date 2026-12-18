@@ -187,6 +187,13 @@ export function GameCanvas({
   const activePointsRef = useRef<DrawPoint[]>([]);
   const lastFlushRef = useRef<number>(0);
   const strokeGroupRef = useRef('');
+  const requestUndo = useCallback(() => {
+    if (!isDrawingRef.current) onUndo();
+  }, [onUndo]);
+
+  const requestClear = useCallback(() => {
+    if (!isDrawingRef.current) onClear();
+  }, [onClear]);
 
   const chooseTool = useCallback((nextTool: DrawTool) => {
     if (nextTool !== 'eraser') {
@@ -210,9 +217,9 @@ export function GameCanvas({
       } else if (key === prefs.hotkeys.fill.toUpperCase()) {
         chooseTool('fill');
       } else if (key === prefs.hotkeys.undo.toUpperCase()) {
-        onUndo();
+        requestUndo();
       } else if (key === prefs.hotkeys.clear.toUpperCase()) {
-        onClear();
+        requestClear();
       } else if (key === prefs.hotkeys.swap.toUpperCase()) {
         setTool((cur) => (cur === 'eraser' ? lastNonEraserToolRef.current : 'eraser'));
       } else {
@@ -222,7 +229,7 @@ export function GameCanvas({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canDraw, prefs.hotkeys, chooseTool, onUndo, onClear]);
+  }, [canDraw, prefs.hotkeys, chooseTool, requestUndo, requestClear]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -492,10 +499,10 @@ export function GameCanvas({
             </label>
 
             <div className="flex items-center gap-1">
-              <button type="button" onClick={onUndo} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted sm:h-9 sm:w-9" aria-label="Undo last stroke" title={`Undo (${prefs.hotkeys.undo})`}>
+              <button type="button" onClick={requestUndo} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted sm:h-9 sm:w-9" aria-label="Undo last stroke" title={`Undo (${prefs.hotkeys.undo})`}>
                 <Undo2 className="h-4 w-4" />
               </button>
-              <button type="button" onClick={onClear} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta sm:h-9 sm:w-9" aria-label="Clear canvas" title={`Clear (${prefs.hotkeys.clear})`}>
+              <button type="button" onClick={requestClear} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta sm:h-9 sm:w-9" aria-label="Clear canvas" title={`Clear (${prefs.hotkeys.clear})`}>
                 <Trash2 className="h-4 w-4" />
               </button>
               <button type="button" onClick={handleDownloadPng} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted sm:h-9 sm:w-9" aria-label="Download PNG" title="Save">

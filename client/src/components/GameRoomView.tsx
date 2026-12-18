@@ -162,7 +162,7 @@ export function GameRoomView({
   const [input, setInput] = useState('');
   const [ratedTurn, setRatedTurn] = useState('');
   const [mobileTyping, setMobileTyping] = useState(false);
-  const [viewport, setViewport] = useState({ height: 0, top: 0 });
+  const [viewport, setViewport] = useState({ height: 0, top: 0, layoutHeight: 0 });
   const [showBoardMessages, setShowBoardMessages] = useState(false);
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
@@ -199,6 +199,7 @@ export function GameRoomView({
     const syncViewport = () => setViewport({
       height: visual?.height ?? window.innerHeight,
       top: visual?.offsetTop ?? 0,
+      layoutHeight: window.innerHeight,
     });
     syncViewport();
     visual?.addEventListener('resize', syncViewport);
@@ -552,6 +553,7 @@ export function GameRoomView({
       style={mobileTyping && viewport.height ? {
         '--visible-height': `${viewport.height}px`,
         '--visible-top': `${viewport.top}px`,
+        '--layout-height': `${viewport.layoutHeight}px`,
       } as CSSProperties : undefined}
     >
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}

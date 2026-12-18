@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ChevronDown, Dices, DoorClosed, Globe, LogIn, Moon, Play, Sparkles, Sun, User, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, Dices, DoorClosed, Globe, LogIn, Moon, Play, Sun, User, Users } from 'lucide-react';
 import cloud1Png from '../assets/ui/cloud-1.png';
 import cloud2Png from '../assets/ui/cloud-2.png';
 import { AankibukiLogo } from '../components/AankibukiLogo';
@@ -100,7 +100,10 @@ export function HomePage({
 
   const edition = EDITION_PRESETS.find((e) => e.id === editionId) ?? EDITION_PRESETS[0]!;
   const trimmed = code.trim();
-  const joinable = rooms.filter((r) => r.status === 'waiting' && r.playerCount < r.maxPlayers).slice(0, 3);
+  const joinable = rooms
+    .filter((r) => r.status !== 'finished' && r.playerCount < r.maxPlayers)
+    .sort((a, b) => Number(b.status !== 'waiting') - Number(a.status !== 'waiting'))
+    .slice(0, 3);
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -275,21 +278,6 @@ export function HomePage({
               )
             )}
 
-            {/* Live public room alert pill (shown cleanly only when an open room is waiting) */}
-            {!errorBanner && joinable.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setJoinOpen(true)}
-                className="flex w-full items-center justify-between gap-2 rounded-full border border-[#BFEAD1] bg-[#E8FAF0] px-4 py-2 text-left text-[13.5px] font-bold text-[#117A3D] transition hover:bg-[#D9F6E6] dark:border-patra/40 dark:bg-patra/15 dark:text-patra"
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <Sparkles className="h-4 w-4 shrink-0" />
-                  {joinable.length} public adda room{joinable.length > 1 ? 's' : ''} open right now
-                </span>
-                <span className="shrink-0 underline">Join</span>
-              </button>
-            )}
-
             {/* Username Pill Input + Randomize Dice Button */}
             <div className="flex items-center gap-2 rounded-full border border-[#DBD1B8] bg-white py-1.5 pl-4 pr-1.5 shadow-[0_4px_14px_rgba(20,33,61,0.07)] transition focus-within:border-[#FFC83D] focus-within:ring-4 focus-within:ring-[#FFC83D]/25 dark:border-line dark:bg-surface">
               <User className="h-5 w-5 shrink-0 text-[#5D6B8A] dark:text-muted" />
@@ -414,7 +402,7 @@ export function HomePage({
                 {joinable.length > 0 && (
                   <div className="border-t border-line pt-2">
                     <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Open public rooms
+                      Join a public game
                     </p>
                     <div className="grid gap-1.5 sm:grid-cols-3">
                       {joinable.map((r) => (
@@ -429,6 +417,7 @@ export function HomePage({
                           <span className="text-patra-deep dark:text-patra">
                             {r.playerCount}/{r.maxPlayers}
                           </span>
+                          <span className="sr-only">{r.status === 'waiting' ? 'Waiting to start' : 'Game in progress'}</span>
                         </button>
                       ))}
                     </div>
