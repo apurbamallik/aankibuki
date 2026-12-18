@@ -802,7 +802,17 @@ export function GameRoomView({
         </div>
       </main>
 
-      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+      <SettingsModal
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        roomVisibility={{
+          isPublic: room.isPublic,
+          canChange: isHost,
+          pending: visibilityPending,
+          error: visibilityError,
+          onToggle: () => void toggleVisibility(),
+        }}
+      />
       {visibilityError && <span className="sr-only" role="status">{visibilityError}</span>}
     </div>
   );

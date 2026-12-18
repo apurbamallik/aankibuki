@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   ExternalLink,
+  Globe,
   HelpCircle,
   Keyboard,
   Moon,
@@ -145,9 +146,17 @@ export function WordPacksModal({ open, onClose }: { open: boolean; onClose: () =
 export function SettingsModal({
   open,
   onClose,
+  roomVisibility,
 }: {
   open: boolean;
   onClose: () => void;
+  roomVisibility?: {
+    isPublic: boolean;
+    canChange: boolean;
+    pending?: boolean;
+    error?: string;
+    onToggle: () => void;
+  };
 }) {
   const { dark, toggleDark } = useTheme();
   const [prefs, updatePrefs] = useGamePreferences();
@@ -164,6 +173,28 @@ export function SettingsModal({
   return (
     <Modal open={open} onClose={onClose} title="Settings">
       <div className="space-y-4">
+        {roomVisibility && (
+          <section className="rounded-2xl border border-line bg-surface2 p-3.5">
+            <div className="mb-2 flex items-center gap-2 font-display text-base font-bold">
+              <Globe className="h-5 w-5 text-patra" /> Room visibility
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-muted">
+                Currently {roomVisibility.isPublic ? 'Public' : 'Private'}
+              </span>
+              <button
+                type="button"
+                disabled={!roomVisibility.canChange || roomVisibility.pending}
+                onClick={roomVisibility.onToggle}
+                className="rounded-xl bg-[#2F6FD6] px-3 py-2 text-sm font-bold text-white transition hover:bg-[#255bb5] disabled:opacity-50"
+              >
+                {roomVisibility.pending ? 'Saving…' : `Make ${roomVisibility.isPublic ? 'Private' : 'Public'}`}
+              </button>
+            </div>
+            {!roomVisibility.canChange && <p className="mt-2 text-xs text-muted">Only the room host can change this.</p>}
+            {roomVisibility.error && <p role="status" className="mt-2 text-xs font-semibold text-red-600">{roomVisibility.error}</p>}
+          </section>
+        )}
         {/* Volume slider */}
         <div className="rounded-2xl border border-line bg-surface2 p-3.5">
           <div className="mb-2 flex items-center justify-between">

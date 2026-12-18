@@ -114,6 +114,7 @@ function MainApp() {
 
   const lastRoomCodeRef = useRef<string | null>(safeSessionGet('aankibuki_last_room'));
   const inviteAutoJoinDoneRef = useRef(false);
+  const leavingRoomRef = useRef(false);
   const roomRef = useRef<PublicRoomSnapshot | null>(null);
   const myPlayerIdRef = useRef<string>(myPlayerId);
   const nicknameRef = useRef<string>(nickname);
@@ -150,6 +151,7 @@ function MainApp() {
   }, []);
 
   const enterRoomSuccess = useCallback((snap: PublicRoomSnapshot, pid: string) => {
+    leavingRoomRef.current = false;
     setMyPlayerId(pid);
     safeLocalSet('aankibuki_player_id', pid);
     safeSessionSet('aankibuki_last_room', snap.roomCode);
@@ -239,10 +241,12 @@ function MainApp() {
     }
 
     const onRoomUpdated = (snap: PublicRoomSnapshot) => {
+      if (leavingRoomRef.current) return;
       setRoom(snap);
     };
 
     const onPlayerJoined = (payload: { player?: RoomPlayer; room: PublicRoomSnapshot }) => {
+      if (leavingRoomRef.current) return;
       setRoom(payload.room);
       if (payload.player) {
         soundEngine.playJoin();
@@ -265,6 +269,7 @@ function MainApp() {
       reason: string;
       room: PublicRoomSnapshot;
     }) => {
+      if (leavingRoomRef.current) return;
       setRoom(payload.room);
       const sysMsg: ChatMessage = {
         id: `sys-${Date.now()}-${Math.random()}`,
@@ -279,6 +284,7 @@ function MainApp() {
     };
 
     const onGameStarted = (payload: { room: PublicRoomSnapshot }) => {
+      if (leavingRoomRef.current) return;
       setPodiumData(null);
       setSecretWord(null);
       setWordChoices([]);
@@ -291,6 +297,7 @@ function MainApp() {
     };
 
     const onRoundStarted = (snap: PublicRoomSnapshot) => {
+      if (leavingRoomRef.current) return;
       setWordChoices([]);
       setRoom(snap);
       soundEngine.playWordChosen();
@@ -430,6 +437,7 @@ function MainApp() {
     };
 
     const onKicked = (payload: { reason?: string }) => {
+      leavingRoomRef.current = true;
       safeSessionRemove('aankibuki_last_room');
       lastRoomCodeRef.current = null;
       window.history.replaceState({}, '', '/');
@@ -577,6 +585,7 @@ function MainApp() {
   };
 
   const handleLeaveRoom = () => {
+    leavingRoomRef.current = true;
     localSqlite.flushChatBatch();
     const socket = getSocket();
     socket.emit('leave_room');
