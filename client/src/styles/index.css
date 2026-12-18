@@ -111,6 +111,30 @@
 .hero-artwork {
   filter: saturate(0.8);
 }
+.hero-cloud {
+  pointer-events: none;
+  animation: hero-cloud-drift 8s ease-in-out infinite;
+}
+.hero-cloud--right { animation-delay: -4s; animation-duration: 10s; }
+.hero-star {
+  pointer-events: none;
+  transform-origin: center;
+  animation: hero-star-twinkle 2.8s ease-in-out infinite;
+}
+.hero-star--two { animation-delay: -1s; }
+.hero-star--three { animation-delay: -1.8s; animation-duration: 3.2s; }
+
+@keyframes hero-cloud-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(7px, -5px, 0); }
+}
+@keyframes hero-star-twinkle {
+  0%, 100% { opacity: .7; transform: scale(.9) rotate(-5deg); }
+  50% { opacity: 1; transform: scale(1.12) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-cloud, .hero-star { animation: none; }
+}
 @media (min-width: 768px) {
   /* Leave enough viewport height for the drawing controls to stay visible. */
   .game-board-area .drawing-board-frame {
