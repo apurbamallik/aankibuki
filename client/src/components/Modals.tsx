@@ -7,8 +7,6 @@ import {
   Moon,
   RotateCcw,
   Server,
-  ShieldCheck,
-  Settings,
   Sun,
   Trophy,
   Volume2,
@@ -318,16 +316,12 @@ export function ProfileModal({
   avatar,
   onSave,
   onClose,
-  onOpenSettings,
-  onOpenAdmin,
 }: {
   open: boolean;
   nickname: string;
   avatar: PlayerAvatar;
   onSave: (name: string, av: PlayerAvatar) => void;
   onClose: () => void;
-  onOpenSettings?: () => void;
-  onOpenAdmin?: () => void;
 }) {
   const [name, setName] = useState(nickname);
   const [av, setAv] = useState<PlayerAvatar>(avatar);
@@ -361,34 +355,6 @@ export function ProfileModal({
             Save changes
           </button>
         </div>
-        {(onOpenSettings || onOpenAdmin) && (
-          <div className="flex items-center justify-between border-t border-line pt-3 text-xs font-bold text-muted">
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenSettings();
-                }}
-                className="inline-flex items-center gap-1.5 hover:text-ink"
-              >
-                <Settings className="h-3.5 w-3.5" /> Sound & Storage Settings
-              </button>
-            )}
-            {onOpenAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenAdmin();
-                }}
-                className="inline-flex items-center gap-1.5 hover:text-ink"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" /> Admin Panel
-              </button>
-            )}
-          </div>
-        )}
       </div>
     </Modal>
   );

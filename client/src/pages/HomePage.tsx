@@ -23,7 +23,6 @@ interface HomePageProps {
   onPlayPublic: (region: Region) => void;
   onCreatePrivateRoom: (region: Region, categories: WordCategory[]) => void;
   onJoinRoom: (roomCode: string, asSpectator: boolean) => void;
-  onOpenAdmin: () => void;
 }
 
 /** Atmospheric Kolkata heritage backdrop silhouettes (Victoria Memorial & colonnade domes). */
@@ -94,7 +93,6 @@ export function HomePage({
   onPlayPublic,
   onCreatePrivateRoom,
   onJoinRoom,
-  onOpenAdmin,
 }: HomePageProps) {
   const { dark, toggleDark } = useTheme();
   const [code, setCode] = useState(initialRoomCode);
@@ -475,8 +473,6 @@ export function HomePage({
           onAvatarChange(a);
         }}
         onClose={() => setModal(null)}
-        onOpenSettings={() => setModal('settings')}
-        onOpenAdmin={onOpenAdmin}
       />
     </div>
   );

@@ -737,10 +737,6 @@ function MainApp() {
         onPlayPublic={(r) => void handlePlayPublic(r)}
         onCreatePrivateRoom={(r, cats) => void handleCreatePrivate(r, cats)}
         onJoinRoom={(code, spec) => void handleJoinRoom(code, spec)}
-        onOpenAdmin={() => {
-          window.history.pushState({}, '', '/admin');
-          setRoute('admin');
-        }}
       />
     );
   }
