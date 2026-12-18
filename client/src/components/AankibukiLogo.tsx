@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 export function Palette({ size = 48 }: { size?: number }) {
-  return <img src={logoMascotImage} width={size} height={Math.round(size * 2 / 3)} alt="" aria-hidden="true" className="shrink-0 object-contain [filter:saturate(.82)_drop-shadow(0_0_.55px_#111827)]" />;
+  return <img src={logoMascotImage} width={size} height={Math.round(size * 2 / 3)} alt="" aria-hidden="true" className="shrink-0 object-contain [filter:saturate(.82)]" />;
 }
 
 /** Compact Aankibuki pencil-and-palette mascot mark. */
@@ -18,7 +18,7 @@ export function AankibukiLogo({ compact = false, darkBg = false }: LogoProps) {
   const text = darkBg ? 'text-white' : 'text-ink';
   if (compact) {
     return (
-      <div className="inline-flex select-none items-center gap-2">
+      <div className="inline-flex select-none items-center gap-1">
         <Palette size={48} />
         <span className={`font-display text-2xl font-extrabold italic tracking-tight sm:text-[28px] lg:text-3xl ${text}`}>Aankibuki</span>
       </div>
@@ -26,7 +26,7 @@ export function AankibukiLogo({ compact = false, darkBg = false }: LogoProps) {
   }
   return (
     <div className="inline-flex select-none flex-col items-start">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <Palette size={96} />
         <span className={`font-display text-5xl font-extrabold italic leading-none tracking-tight ${text}`}>Aankibuki</span>
       </div>
