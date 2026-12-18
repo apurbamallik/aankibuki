@@ -20,17 +20,17 @@ interface LobbyViewProps {
 
 function SettingRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <label className="lobby-setting flex min-w-0 items-center justify-between gap-2 rounded-xl bg-surface2 px-2.5 py-1.5 ring-1 ring-line">
-      <span className="flex items-center gap-1.5 truncate font-display text-sm font-bold">
+    <label className="lobby-setting flex min-w-0 flex-col items-stretch gap-1.5 rounded-xl bg-surface2 px-2.5 py-2 ring-1 ring-line">
+      <span className="flex items-center gap-1.5 font-display text-sm font-bold text-ink">
         <span className="shrink-0 text-muted">{icon}</span>
-        <span className="truncate">{label}</span>
+        <span>{label}</span>
       </span>
       {children}
     </label>
   );
 }
 
-const selectCls = 'min-w-0 rounded-lg border-2 border-line bg-surface px-2 py-1 text-sm font-bold text-ink outline-none focus:border-haldi disabled:opacity-100 disabled:cursor-default';
+const selectCls = 'w-full min-w-0 rounded-lg border-2 border-line bg-surface px-2 py-1.5 text-sm font-bold text-ink outline-none focus:border-haldi disabled:opacity-100 disabled:cursor-default';
 
 export function LobbyView({
   room,
@@ -173,7 +173,7 @@ export function LobbyView({
             </h2>
             {!isHost && <span className="text-xs font-bold text-muted">Only the host can change these</span>}
           </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             <SettingRow icon={<User className="h-4 w-4" />} label="Players">
               <select
                 className={selectCls}

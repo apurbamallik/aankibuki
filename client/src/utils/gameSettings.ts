@@ -15,7 +15,6 @@ export interface GamePreferences {
   hotkeys: HotkeyBindings;
   mobileChatInputLayout: 'bottom' | 'top';
   pressureSensitivity: boolean;
-  mobileChatBubbles: boolean;
 }
 
 export const DEFAULT_HOTKEYS: HotkeyBindings = {
@@ -32,7 +31,6 @@ const DEFAULT_PREFS: GamePreferences = {
   hotkeys: { ...DEFAULT_HOTKEYS },
   mobileChatInputLayout: 'bottom',
   pressureSensitivity: true,
-  mobileChatBubbles: true,
 };
 
 const STORAGE_KEY = 'aankibuki_game_prefs_v1';
@@ -55,7 +53,6 @@ function readStoredPrefs(): GamePreferences {
       },
       mobileChatInputLayout: parsed.mobileChatInputLayout === 'top' ? 'top' : 'bottom',
       pressureSensitivity: parsed.pressureSensitivity !== false,
-      mobileChatBubbles: parsed.mobileChatBubbles !== false,
     };
   } catch {
     return { ...DEFAULT_PREFS, hotkeys: { ...DEFAULT_HOTKEYS } };

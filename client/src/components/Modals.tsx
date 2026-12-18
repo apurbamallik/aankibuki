@@ -70,7 +70,7 @@ function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="scroll-thin overflow-y-auto px-5 py-5">{children}</div>
+        <div className="scroll-thin min-h-0 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">{children}</div>
       </div>
     </div>
   );
@@ -204,10 +204,10 @@ export function SettingsModal({
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 sm:grid-cols-6">
             {hotkeyFields.map(({ key, label }) => (
               <label key={key} className="flex flex-col gap-1 text-center">
-                <span className="text-xs font-bold text-muted">{label}</span>
+                <span className="text-sm font-bold text-ink">{label}</span>
                 <input
                   type="text"
                   maxLength={1}
@@ -260,20 +260,6 @@ export function SettingsModal({
             >
               <option value="on">On</option>
               <option value="off">Off</option>
-            </select>
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-xs font-bold text-muted">
-              Mobile Chat Bubbles (chat messages on drawing board)
-            </span>
-            <select
-              value={prefs.mobileChatBubbles ? 'enabled' : 'disabled'}
-              onChange={(e) => updatePrefs({ mobileChatBubbles: e.target.value === 'enabled' })}
-              className="field !py-1.5 text-sm"
-            >
-              <option value="enabled">Enabled</option>
-              <option value="disabled">Disabled</option>
             </select>
           </label>
 

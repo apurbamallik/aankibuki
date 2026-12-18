@@ -39,8 +39,6 @@ interface GameCanvasProps {
   overlay?: ReactNode;
   /** Optional reaction buttons positioned inside top-right corner of board. */
   topRightSlot?: ReactNode;
-  /** Optional live floating chat bubbles at bottom of board on mobile. */
-  bottomOverlaySlot?: ReactNode;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -174,7 +172,6 @@ export function GameCanvas({
   onClear,
   overlay,
   topRightSlot,
-  bottomOverlaySlot,
 }: GameCanvasProps) {
   const [prefs] = useGamePreferences();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -413,11 +410,6 @@ export function GameCanvas({
           >
             <Download className="h-3 w-3 text-haldi" /> Save
           </button>
-        )}
-        {!overlay && bottomOverlaySlot && (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex flex-col items-end gap-1">
-            {bottomOverlaySlot}
-          </div>
         )}
         {overlay}
       </div>
