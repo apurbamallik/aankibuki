@@ -193,9 +193,13 @@ export function HomePage({
             type="button"
             onClick={() => setModal('profile')}
             aria-label="Open player profile"
-            className="rounded-full border-[2px] border-white ring-[2.5px] ring-[#14213D] shadow-[0_3px_10px_rgba(20,33,61,0.16)] transition hover:scale-105 active:scale-95 dark:border-[#182646] dark:ring-haldi"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 transition hover:scale-105 active:scale-95"
           >
-            <AvatarSvg avatar={avatar} size={38} />
+            <AvatarSvg
+              avatar={avatar}
+              size={38}
+              className="border-2 border-white shadow-[0_2px_5px_rgba(20,33,61,0.18)] ring-2 ring-[#14213D] dark:border-[#182646] dark:ring-haldi"
+            />
           </button>
         </nav>
       </header>
@@ -452,7 +456,6 @@ export function HomePage({
       <SettingsModal
         open={modal === 'settings'}
         onClose={() => setModal(null)}
-        onOpenServerSetup={() => setModal('server')}
       />
       <BackendSetupModal
         open={modal === 'server'}

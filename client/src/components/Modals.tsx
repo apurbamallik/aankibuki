@@ -145,11 +145,9 @@ export function WordPacksModal({ open, onClose }: { open: boolean; onClose: () =
 export function SettingsModal({
   open,
   onClose,
-  onOpenServerSetup,
 }: {
   open: boolean;
   onClose: () => void;
-  onOpenServerSetup?: () => void;
 }) {
   const { dark, toggleDark } = useTheme();
   const [prefs, updatePrefs] = useGamePreferences();
@@ -278,30 +276,6 @@ export function SettingsModal({
           </div>
         </div>
 
-        {/* Multiplayer backend connection */}
-        {onOpenServerSetup && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Server className="h-5 w-5 shrink-0 text-ink" />
-              <div className="min-w-0">
-                <p className="font-display text-sm font-bold leading-tight">Multiplayer Server</p>
-                <p className="truncate text-xs text-muted">
-                  {getConfiguredExternalBackendUrl() || 'Default host origin'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenServerSetup();
-              }}
-              className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold text-ink transition hover:border-haldi"
-            >
-              Configure
-            </button>
-          </div>
-        )}
       </div>
     </Modal>
   );
