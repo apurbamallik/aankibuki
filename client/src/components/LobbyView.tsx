@@ -194,7 +194,7 @@ export function LobbyView({
                 value={s.drawTime}
                 onChange={(e) => onUpdateSettings({ drawTime: Number(e.target.value) })}
               >
-                {[15, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 180, 210, 240].map((n) => (
+                {[90, 100, 120, 150, 180, 210, 240].map((n) => (
                   <option key={n} value={n}>{n}s</option>
                 ))}
               </select>

@@ -1,6 +1,5 @@
 import {
   CheckCircle2,
-  Database,
   ExternalLink,
   HelpCircle,
   Keyboard,
@@ -10,7 +9,6 @@ import {
   ShieldCheck,
   Settings,
   Sun,
-  Trash2,
   Trophy,
   Volume2,
   VolumeX,
@@ -20,7 +18,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import boyCharPng from '../assets/ui/boy-character.png';
 import girlCharPng from '../assets/ui/girl-character.png';
 import { useTheme } from '../context/ThemeContext';
-import { localSqlite, type LocalSqliteStats } from '../db/localSqlite';
 import { api } from '../services/api';
 import {
   getConfiguredExternalBackendUrl,
@@ -156,37 +153,14 @@ export function SettingsModal({
 }) {
   const { dark, toggleDark } = useTheme();
   const [prefs, updatePrefs] = useGamePreferences();
-  const [sqliteStats, setSqliteStats] = useState<LocalSqliteStats | null>(null);
-  const [clearingDb, setClearingDb] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    void localSqlite.getStorageStats().then((stats) => {
-      if (!cancelled) setSqliteStats(stats);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  const handleClearSqlite = async () => {
-    setClearingDb(true);
-    try {
-      await localSqlite.clearChat();
-      const next = await localSqlite.getStorageStats();
-      setSqliteStats(next);
-    } finally {
-      setClearingDb(false);
-    }
-  };
 
   const hotkeyFields: Array<{ key: keyof HotkeyBindings; label: string }> = [
+    { key: 'pencil', label: 'Pencil' },
     { key: 'brush', label: 'Brush' },
     { key: 'fill', label: 'Fill' },
     { key: 'undo', label: 'Undo' },
     { key: 'clear', label: 'Clear' },
-    { key: 'swap', label: 'Swap' },
+    { key: 'swap', label: 'Eraser toggle' },
   ];
 
   return (
@@ -230,7 +204,7 @@ export function SettingsModal({
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
           </div>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {hotkeyFields.map(({ key, label }) => (
               <label key={key} className="flex flex-col gap-1 text-center">
                 <span className="text-xs font-bold text-muted">{label}</span>
@@ -239,10 +213,16 @@ export function SettingsModal({
                   maxLength={1}
                   value={prefs.hotkeys[key]}
                   aria-label={`${label} hotkey`}
+                  onFocus={(e) => e.currentTarget.select()}
                   onChange={(e) => {
                     const ch = e.target.value.trim().toUpperCase().slice(-1);
                     if (!ch) return;
-                    updatePrefs({ hotkeys: { ...prefs.hotkeys, [key]: ch } });
+                    const other = hotkeyFields.find((field) => field.key !== key && prefs.hotkeys[field.key] === ch);
+                    updatePrefs({ hotkeys: {
+                      ...prefs.hotkeys,
+                      ...(other ? { [other.key]: prefs.hotkeys[key] } : {}),
+                      [key]: ch,
+                    } });
                   }}
                   className="w-full rounded-xl border border-line bg-surface py-1.5 text-center font-mono text-sm font-extrabold uppercase text-ink outline-none focus:border-[#2F6FD6]"
                 />
@@ -310,30 +290,6 @@ export function SettingsModal({
               {dark ? 'Night (Indigo)' : 'Light (Cream)'}
             </button>
           </div>
-        </div>
-
-        {/* Local phone SQLite chat stats */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface2 p-3">
-          <div className="flex items-center gap-2.5">
-            <Database className="h-5 w-5 text-patra" />
-            <div>
-              <p className="font-display text-sm font-bold leading-tight">Phone SQLite Chat DB</p>
-              <p className="text-xs text-muted">
-                {sqliteStats
-                  ? `${sqliteStats.chatCount} chats · ${sqliteStats.gamesCount} games`
-                  : 'Stored locally for zero lag'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={clearingDb || (sqliteStats?.chatCount ?? 0) === 0}
-            onClick={() => void handleClearSqlite()}
-            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-3 py-1 text-xs font-bold text-ink transition hover:border-alta disabled:opacity-45"
-          >
-            <Trash2 className="h-3.5 w-3.5 text-alta" />
-            Clear
-          </button>
         </div>
 
         {/* Multiplayer backend connection */}

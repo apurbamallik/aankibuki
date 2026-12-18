@@ -128,6 +128,7 @@ export function GameRoomView({
   const [prefs] = useGamePreferences();
   const [showSettings, setShowSettings] = useState(false);
   const [input, setInput] = useState('');
+  const [ratedTurn, setRatedTurn] = useState('');
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
 
@@ -138,6 +139,12 @@ export function GameRoomView({
   const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
   const ranked = [...room.players].sort((a, b) => b.score - a.score);
   const urgent = (room.status === 'drawing' || room.status === 'picking') && room.timeLeft <= 5 && room.timeLeft > 0;
+  const turnKey = `${room.currentRound}:${room.turnIndex}:${room.currentDrawerId}`;
+  const rateDrawing = (emoji: string) => {
+    if (ratedTurn === turnKey) return;
+    setRatedTurn(turnKey);
+    onSendReaction(emoji);
+  };
 
   useEffect(() => {
     if (desktopChatRef.current) desktopChatRef.current.scrollTop = desktopChatRef.current.scrollHeight;
@@ -453,8 +460,10 @@ export function GameRoomView({
           placeholder={placeholder}
           onChange={(e) => setInput(e.target.value)}
           aria-label="Your guess"
+          aria-describedby="guess-character-count"
           autoComplete="off"
         />
+        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length}/80</span>
         <button
           type="submit"
           disabled={inputDisabled || !input.trim()}
@@ -471,7 +480,9 @@ export function GameRoomView({
     <>
       <button
         type="button"
-        onClick={() => onSendReaction('👍')}
+        onClick={() => rateDrawing('👍')}
+        disabled={ratedTurn === turnKey || me?.isSpectator}
+        title="Like drawing (+10 points for the drawer)"
         aria-label="Thumbs up drawing"
         className="flex h-8 w-8 items-center justify-center rounded-full border border-patra/40 bg-patra/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
       >
@@ -479,7 +490,9 @@ export function GameRoomView({
       </button>
       <button
         type="button"
-        onClick={() => onSendReaction('👎')}
+        onClick={() => rateDrawing('👎')}
+        disabled={ratedTurn === turnKey || me?.isSpectator}
+        title="Dislike drawing"
         aria-label="Thumbs down drawing"
         className="flex h-8 w-8 items-center justify-center rounded-full border border-alta/40 bg-alta/90 text-white shadow-sm transition hover:scale-110 active:scale-95"
       >

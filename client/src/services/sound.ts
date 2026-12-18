@@ -77,6 +77,35 @@ class SoundEngine {
     this.playTone(760, 45, 'square', 0.035, 0);
   }
 
+  playPickTick(): void {
+    this.playTone(520, 65, 'triangle', 0.065);
+  }
+
+  playPickEnd(): void {
+    this.playTone(494, 100, 'sine', 0.08);
+    this.playTone(587, 150, 'sine', 0.08, 90);
+  }
+
+  playWordChosen(): void {
+    this.playTone(660, 100, 'sine', 0.09);
+    this.playTone(880, 150, 'sine', 0.1, 90);
+  }
+
+  playJoin(): void {
+    this.playTone(392, 90, 'sine', 0.08);
+    this.playTone(523.25, 130, 'sine', 0.08, 80);
+  }
+
+  playRoundComplete(): void {
+    this.playTone(659.25, 110, 'triangle', 0.09);
+    this.playTone(523.25, 190, 'triangle', 0.09, 100);
+  }
+
+  playTimeout(): void {
+    this.playTone(330, 150, 'triangle', 0.1);
+    this.playTone(220, 240, 'triangle', 0.1, 140);
+  }
+
   playVictory(): void {
     this.playTone(523.25, 140, 'triangle', 0.1, 0);
     this.playTone(659.25, 140, 'triangle', 0.1, 130);

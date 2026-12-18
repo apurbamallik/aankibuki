@@ -37,6 +37,7 @@ const PlayPublicSchema = z.object({
 
 const StrokeSchema = z.object({
   id: z.string().max(64).default(''),
+  groupId: z.string().max(64).optional(),
   tool: z.enum(['pencil', 'brush', 'eraser', 'fill']),
   color: z.string().max(24),
   size: z.number().min(1).max(64),

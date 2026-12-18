@@ -187,6 +187,7 @@ export function GameCanvas({
   const isDrawingRef = useRef(false);
   const activePointsRef = useRef<DrawPoint[]>([]);
   const lastFlushRef = useRef<number>(0);
+  const strokeGroupRef = useRef('');
 
   const chooseTool = useCallback((nextTool: DrawTool) => {
     if (nextTool !== 'eraser') {
@@ -201,22 +202,40 @@ export function GameCanvas({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const key = e.key.toUpperCase();
-      if (key === prefs.hotkeys.brush) {
+      if (key === prefs.hotkeys.pencil.toUpperCase()) {
+        chooseTool('pencil');
+      } else if (key === prefs.hotkeys.brush.toUpperCase()) {
         chooseTool('brush');
-      } else if (key === prefs.hotkeys.fill) {
+      } else if (key === prefs.hotkeys.fill.toUpperCase()) {
         chooseTool('fill');
-      } else if (key === prefs.hotkeys.undo) {
+      } else if (key === prefs.hotkeys.undo.toUpperCase()) {
         onUndo();
-      } else if (key === prefs.hotkeys.clear) {
+      } else if (key === prefs.hotkeys.clear.toUpperCase()) {
         onClear();
-      } else if (key === prefs.hotkeys.swap) {
+      } else if (key === prefs.hotkeys.swap.toUpperCase()) {
         setTool((cur) => (cur === 'eraser' ? lastNonEraserToolRef.current : 'eraser'));
+      } else {
+        return;
       }
+      e.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canDraw, prefs.hotkeys, chooseTool, onUndo, onClear]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !canDraw) return;
+    const onWheel = (e: WheelEvent) => {
+      if (tool === 'fill' || e.deltaY === 0) return;
+      e.preventDefault();
+      setSize((current) => Math.max(3, Math.min(38, current + (e.deltaY < 0 ? 2 : -2))));
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [canDraw, tool]);
 
   const redrawAll = useCallback((list: StrokeCommand[]) => {
     const canvas = canvasRef.current;
@@ -269,6 +288,7 @@ export function GameCanvas({
         ? Math.max(2, Math.min(44, Math.round(size * (0.55 + e.pressure * 0.9))))
         : size;
     strokeSizeRef.current = effectiveSize;
+    strokeGroupRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
     e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
@@ -319,6 +339,7 @@ export function GameCanvas({
       lastFlushRef.current = now;
       const chunk: StrokeCommand = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        groupId: strokeGroupRef.current,
         tool,
         color,
         size: strokeSizeRef.current,
@@ -337,6 +358,7 @@ export function GameCanvas({
     if (pts.length > 0) {
       onEmitStroke({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        groupId: strokeGroupRef.current,
         tool,
         color,
         size: strokeSizeRef.current,
@@ -456,7 +478,7 @@ export function GameCanvas({
               ))}
             </div>
 
-            <label className="flex min-w-[96px] flex-1 items-center gap-1.5 px-1 sm:max-w-[180px]">
+            <label title="Adjust size or scroll over the canvas" className="flex min-w-[96px] flex-1 items-center gap-1.5 px-1 sm:max-w-[180px]">
               <span className="sr-only">Brush size</span>
               <span className="block h-1.5 w-1.5 rounded-full bg-ink" />
               <input

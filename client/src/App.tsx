@@ -245,6 +245,7 @@ function MainApp() {
     const onPlayerJoined = (payload: { player?: RoomPlayer; room: PublicRoomSnapshot }) => {
       setRoom(payload.room);
       if (payload.player) {
+        soundEngine.playJoin();
         const sysMsg: ChatMessage = {
           id: `sys-${Date.now()}-${Math.random()}`,
           playerId: 'system',
@@ -292,7 +293,7 @@ function MainApp() {
     const onRoundStarted = (snap: PublicRoomSnapshot) => {
       setWordChoices([]);
       setRoom(snap);
-      soundEngine.playRoundStart();
+      soundEngine.playWordChosen();
       if (snap.currentDrawerId !== myPlayerIdRef.current) {
         setSecretWord(null);
       }
@@ -327,10 +328,12 @@ function MainApp() {
       });
     };
 
-    const onTimerUpdate = (payload: { timeLeft: number }) => {
+    const onTimerUpdate = (payload: { timeLeft: number; status?: string }) => {
       setRoom((prev) => (prev ? { ...prev, timeLeft: payload.timeLeft } : prev));
+      if (payload.timeLeft === 0 && payload.status === 'picking') soundEngine.playPickEnd();
       if (payload.timeLeft > 0 && payload.timeLeft <= 5) {
-        soundEngine.playTick();
+        if (payload.status === 'picking') soundEngine.playPickTick();
+        else if (payload.status === 'drawing') soundEngine.playTick();
       }
     };
 
@@ -355,7 +358,9 @@ function MainApp() {
       setRoom((prev) => (prev ? { ...prev, players: payload.players } : prev));
     };
 
-    const onRoundEnded = (payload: { word: string; players: RoomPlayer[] }) => {
+    const onRoundEnded = (payload: { word: string; players: RoomPlayer[]; reason?: string }) => {
+      if (payload.reason === 'timeout') soundEngine.playTimeout();
+      else soundEngine.playRoundComplete();
       setSecretWord(null);
       setWordChoices([]);
       setRoom((prev) =>
@@ -655,8 +660,20 @@ function MainApp() {
       podiumData={podiumData}
       onSelectWord={(wordId) => socket.emit('select_word', { wordId })}
       onEmitStroke={handleEmitStroke}
-      onUndoStroke={() => socket.emit('undo_stroke')}
-      onClearCanvas={() => socket.emit('clear_canvas')}
+      onUndoStroke={() => {
+        setRoom((prev) => {
+          if (!prev) return prev;
+          const history = [...prev.canvasHistory];
+          const last = history.pop();
+          if (last?.groupId) while (history[history.length - 1]?.groupId === last.groupId) history.pop();
+          return { ...prev, canvasHistory: history };
+        });
+        socket.emit('undo_stroke');
+      }}
+      onClearCanvas={() => {
+        setRoom((prev) => prev ? { ...prev, canvasHistory: [] } : prev);
+        socket.emit('clear_canvas');
+      }}
       onSendGuessOrChat={(text) => socket.emit('submit_guess', { text })}
       onSendReaction={(emoji) => socket.emit('send_reaction', { emoji })}
       onPlayAgain={() => socket.emit('play_again')}

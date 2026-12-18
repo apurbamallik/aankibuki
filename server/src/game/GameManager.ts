@@ -39,7 +39,7 @@ export const DEFAULT_AVATAR: PlayerAvatar = {
 
 export const RoomSettingsSchema = z.object({
   rounds: z.number().int().min(2).max(10).default(3),
-  drawTime: z.number().int().min(15).max(240).default(80),
+  drawTime: z.number().int().min(90).max(240).default(90),
   difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).default('mixed'),
   wordChoices: z.number().int().min(1).max(5).default(3),
   hintCount: z.number().int().min(0).max(5).default(2),
@@ -100,6 +100,7 @@ export interface RoomRuntime {
   usedWordIds: Set<string>;
   usedCanonicalKeys: Set<string>;
   correctGuessOrder: string[];
+  drawingLikes: Set<string>;
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
   disconnectTimers: Map<string, NodeJS.Timeout>;
@@ -416,6 +417,7 @@ export class GameManager {
       usedWordIds: new Set<string>(),
       usedCanonicalKeys: new Set<string>(),
       correctGuessOrder: [],
+      drawingLikes: new Set(),
       phaseTimer: null,
       transitionTimer: null,
       disconnectTimers: new Map(),
@@ -883,6 +885,7 @@ export class GameManager {
     room.revealedIndices.clear();
     room.hintRevealTimes = [];
     room.correctGuessOrder = [];
+    room.drawingLikes.clear();
     room.canvasHistory = [];
     room.lastRevealedWord = null;
     room.timeLeft = Math.ceil(this.pickTimeoutMs / 1000);
@@ -1195,6 +1198,7 @@ export class GameManager {
 
     const sanitizedStroke: StrokeCommand = {
       id: stroke.id || uuidv4(),
+      groupId: stroke.groupId,
       tool: stroke.tool,
       color: stroke.color.slice(0, 24),
       size: Math.max(1, Math.min(64, Number(stroke.size) || 4)),
@@ -1225,7 +1229,10 @@ export class GameManager {
       return { ok: false, error: 'Only the active drawer can undo strokes' };
     }
 
-    ctx.room.canvasHistory.pop();
+    const last = ctx.room.canvasHistory.pop();
+    if (last?.groupId) {
+      while (ctx.room.canvasHistory[ctx.room.canvasHistory.length - 1]?.groupId === last.groupId) ctx.room.canvasHistory.pop();
+    }
     this.emitRoomEvent(ctx.room.roomId, 'drawing_update', {
       action: 'undo',
       canvasHistory: ctx.room.canvasHistory,
@@ -1331,7 +1338,7 @@ export class GameManager {
           // Award drawer based on how many players guessed correctly (capped at +120 per turn)
           const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
           if (drawer && drawer.playerId !== player.playerId) {
-            const drawerBonus = drawer.roundScore < 120 ? Math.min(25, 120 - drawer.roundScore) : 0;
+            const drawerBonus = Math.max(0, Math.min(25, 120 - rankIdx * 25));
             drawer.roundScore += drawerBonus;
             drawer.score += drawerBonus;
           }
@@ -1406,8 +1413,22 @@ export class GameManager {
   sendReaction(socketId: string, emoji: string): boolean {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return false;
-    const allowed = ['🔥', '👏', '😂', '😮', '❤️', '🎨', '🐟', '🥟'];
+    const allowed = ['🔥', '👏', '😂', '😮', '❤️', '🎨', '🐟', '🥟', '👍', '👎'];
     if (!allowed.includes(emoji)) return false;
+
+    if (emoji === '👍' || emoji === '👎') {
+      const { room, player } = ctx;
+      if (room.status !== 'drawing' || player.isSpectator || player.playerId === room.currentDrawerId || room.drawingLikes.has(player.playerId)) return false;
+      room.drawingLikes.add(player.playerId);
+      if (emoji === '👍') {
+        const drawer = room.players.find((p) => p.playerId === room.currentDrawerId);
+        if (drawer) {
+          drawer.score += 10;
+          drawer.roundScore += 10;
+          this.emitRoomEvent(room.roomId, 'leaderboard_update', { players: room.players });
+        }
+      }
+    }
 
     this.emitRoomEvent(ctx.room.roomId, 'emoji_reaction', {
       id: uuidv4(),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { safeLocalGet, safeLocalSet } from './safeStorage';
 
 export interface HotkeyBindings {
+  pencil: string;
   brush: string;
   fill: string;
   undo: string;
@@ -18,6 +19,7 @@ export interface GamePreferences {
 }
 
 export const DEFAULT_HOTKEYS: HotkeyBindings = {
+  pencil: 'P',
   brush: 'B',
   fill: 'F',
   undo: 'U',
@@ -44,6 +46,7 @@ function readStoredPrefs(): GamePreferences {
     return {
       volume: typeof parsed.volume === 'number' ? Math.max(0, Math.min(100, parsed.volume)) : 100,
       hotkeys: {
+        pencil: normalizeHotkey(parsed.hotkeys?.pencil, DEFAULT_HOTKEYS.pencil),
         brush: normalizeHotkey(parsed.hotkeys?.brush, DEFAULT_HOTKEYS.brush),
         fill: normalizeHotkey(parsed.hotkeys?.fill, DEFAULT_HOTKEYS.fill),
         undo: normalizeHotkey(parsed.hotkeys?.undo, DEFAULT_HOTKEYS.undo),

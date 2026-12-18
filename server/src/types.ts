@@ -128,6 +128,7 @@ export interface DrawPoint {
 
 export interface StrokeCommand {
   id: string;
+  groupId?: string;
   tool: DrawTool;
   color: string;
   size: number;
