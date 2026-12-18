@@ -272,10 +272,19 @@ export function GameCanvas({
     trackDrawingCursor(e);
   };
 
-  const hideDrawingCursor = () => {
+  const hideDrawingCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
     // Pointer capture can fire pointerleave during a continuous mouse stroke.
     // Keep the tool cursor visible until that stroke is released.
     if (isDrawingRef.current && pointerPositionRef.current?.pointerType !== 'touch') return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const pointerStillInside = rect
+      && e.pointerType !== 'touch'
+      && e.clientX >= rect.left && e.clientX <= rect.right
+      && e.clientY >= rect.top && e.clientY <= rect.bottom;
+    if (pointerStillInside) {
+      trackDrawingCursor(e);
+      return;
+    }
     pointerPositionRef.current = null;
     if (drawingCursorRef.current) drawingCursorRef.current.style.visibility = 'hidden';
   };
@@ -463,7 +472,7 @@ export function GameCanvas({
       && e.clientX >= rect.left && e.clientX <= rect.left + rect.width
       && e.clientY >= rect.top && e.clientY <= rect.top + rect.height;
     if (pointerIsInside) trackDrawingCursor(e);
-    else hideDrawingCursor();
+    else hideDrawingCursor(e);
     const pts = activePointsRef.current;
     activePointsRef.current = [];
     if (pts.length > 0) {
@@ -510,7 +519,8 @@ export function GameCanvas({
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
           aria-label="Drawing canvas"
-          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable cursor-none' : 'cursor-default'}`}
+          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable' : 'cursor-default'}`}
+          style={canDraw ? { cursor: `url("${cursorIconSrc}") 3 3, crosshair` } : undefined}
         />
         {canDraw && (
           <div
@@ -520,7 +530,6 @@ export function GameCanvas({
             aria-hidden="true"
           >
             <span className="drawing-tool-cursor__dot" style={{ backgroundColor: tool === 'eraser' ? 'transparent' : `${color}44`, borderColor: color }} />
-            <img className="drawing-tool-cursor__icon" src={cursorIconSrc} alt="" draggable={false} />
           </div>
         )}
         {!overlay && topRightSlot && (

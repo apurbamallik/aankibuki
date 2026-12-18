@@ -518,10 +518,9 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-kash-sway-reverse { animation: ak-kash-sway-reverse 5.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
 @keyframes ak-kash-sway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
 @keyframes ak-kash-sway-reverse { 0%,100% { transform: rotate(2deg); } 50% { transform: rotate(-2.5deg); } }
-.drawing-canvas-drawable { cursor: none; }
+.drawing-canvas-drawable { cursor: crosshair; }
 .drawing-tool-cursor { position: absolute; z-index: 20; pointer-events: none; visibility: hidden; }
 .drawing-tool-cursor__dot { position: absolute; left: 0; top: 0; width: var(--draw-cursor-size, 7px); height: var(--draw-cursor-size, 7px); border: 1px solid; border-radius: 9999px; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgb(255 255 255 / .9); }
-.drawing-tool-cursor__icon { position: absolute; left: 7px; top: 7px; width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 1px 2px rgb(20 33 61 / .35)); }
 .drawing-tool-cursor[data-tool="fill"] .drawing-tool-cursor__dot { display: none; }
 .shine { position: relative; overflow: hidden; }
 .shine::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .38), transparent); animation: ak-shine 3.4s ease-in-out infinite; pointer-events: none; }
