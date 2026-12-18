@@ -249,7 +249,7 @@ export function HomePage({
           </h1>
 
           {/* Subtitle */}
-          <p className="mt-4 max-w-[395px] text-[16.5px] font-semibold leading-snug text-muted sm:text-[18px]">
+          <p className="mt-4 max-w-[395px] text-[16.5px] font-semibold leading-snug text-muted sm:text-[17px] lg:text-base">
             Your friends draw. You guess. Let the chaos begin.
           </p>
 
