@@ -17,6 +17,9 @@ A full-stack, real-time Bengali & Banglish multiplayer drawing and guessing web 
   - Discovered words enter a **Pending Admin Approval** queue before going live.
   - Scheduled via `node-cron` (daily discovery + weekly deduplication) and gracefully falls back offline without blocking gameplay.
 - **Responsive HTML5 Canvas**: Desktop mouse & mobile/tablet touch support (`PointerEvents`), Pencil, Brush, Flood Fill, Eraser, 18 Bengali palette swatches, 5 brush sizes, Undo, Clear, and PNG export.
+- **Quick Mixed Word Choices**: Mixed difficulty offers Medium and Hard words, targeting roughly 25% Hard options (one Hard among the default three choices).
+- **Player Chat Bubbles**: The player list briefly shows each player's latest chat, guess, or like/dislike reaction beside their avatar; bubbles clear automatically after three seconds.
+- **Quiet Network Recovery**: Socket.IO retries dropped connections and rejoins the player's active room when connectivity returns, without interrupting the game with a reconnect screen.
 - **Server-Authoritative Game Security**:
   - Secret words and word choices are never exposed to guessing players in REST payloads or Socket.IO snapshots.
   - Only the active drawer can emit strokes/undo/clear.
