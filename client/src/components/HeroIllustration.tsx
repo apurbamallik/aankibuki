@@ -25,7 +25,7 @@ export function HeroIllustration() {
 
   return (
     <div
-      className="relative mx-auto w-full max-w-[660px] select-none py-2"
+      className="hero-artwork relative mx-auto w-full max-w-[660px] select-none py-2"
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setParallax({ x: 0, y: 0 })}
     >

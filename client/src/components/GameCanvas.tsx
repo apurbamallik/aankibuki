@@ -386,7 +386,7 @@ export function GameCanvas({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={`relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'min-h-[340px] sm:min-h-[380px]' : ''}`}>
+      <div className={`relative min-w-0 w-full overflow-hidden rounded-2xl border-2 border-[#14213D]/25 bg-white shadow-sm dark:border-line ${overlay ? 'md:min-h-[380px]' : ''}`}>
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
@@ -396,7 +396,7 @@ export function GameCanvas({
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
           aria-label="Drawing canvas"
-          className={`block aspect-[1000/660] w-full touch-none select-none ${canDraw ? 'cursor-crosshair' : 'cursor-default'}`}
+          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'cursor-crosshair' : 'cursor-default'}`}
         />
         {!overlay && topRightSlot && (
           <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
@@ -426,7 +426,7 @@ export function GameCanvas({
       {canDraw && (
         <div className="panel flex flex-col gap-2 p-2 sm:p-2.5">
           {/* Palette strip */}
-          <div className="flex flex-wrap items-center justify-center gap-1" role="group" aria-label="Colours">
+          <div className="scroll-thin flex items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:justify-center sm:gap-1" role="group" aria-label="Colours">
             {PALETTE_COLORS.map((c) => (
               <button
                 key={c}
@@ -437,13 +437,13 @@ export function GameCanvas({
                 }}
                 aria-label={`Colour ${c}`}
                 aria-pressed={color === c && tool !== 'eraser'}
-                className={`h-6 w-6 rounded-md ring-1 ring-black/20 transition sm:h-7 sm:w-7 ${
+                className={`h-8 w-8 shrink-0 rounded-md ring-1 ring-black/20 transition sm:h-7 sm:w-7 ${
                   color === c && tool !== 'eraser' ? 'scale-110 ring-2 ring-[#14213D] dark:ring-haldi' : 'hover:scale-105'
                 }`}
                 style={{ backgroundColor: c }}
               />
             ))}
-            <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-md ring-1 ring-line sm:h-7 sm:w-7" title="Custom colour">
+            <label className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md ring-1 ring-line sm:h-7 sm:w-7" title="Custom colour">
               <span className="absolute inset-0" style={{ background: 'conic-gradient(#FF5A5F,#FFC83D,#1FB35A,#2F6FD6,#9333EA,#FF5A5F)' }} />
               <input
                 type="color"
@@ -468,7 +468,7 @@ export function GameCanvas({
                   onClick={() => chooseTool(id)}
                   aria-pressed={tool === id}
                   title={label}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl transition sm:h-9 sm:w-9 ${
                     tool === id ? 'bg-[#2F6FD6] text-white shadow-sm' : 'bg-surface2 text-ink ring-1 ring-line hover:ring-muted'
                   }`}
                 >
@@ -478,7 +478,7 @@ export function GameCanvas({
               ))}
             </div>
 
-            <label title="Adjust size or scroll over the canvas" className="flex min-w-[96px] flex-1 items-center gap-1.5 px-1 sm:max-w-[180px]">
+            <label title="Adjust size or scroll over the canvas" className="order-last flex min-w-[96px] basis-full items-center gap-1.5 px-1 py-1 sm:order-none sm:max-w-[180px] sm:flex-1 sm:basis-auto">
               <span className="sr-only">Brush size</span>
               <span className="block h-1.5 w-1.5 rounded-full bg-ink" />
               <input
@@ -493,13 +493,13 @@ export function GameCanvas({
             </label>
 
             <div className="flex items-center gap-1">
-              <button type="button" onClick={onUndo} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Undo last stroke" title={`Undo (${prefs.hotkeys.undo})`}>
+              <button type="button" onClick={onUndo} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted sm:h-9 sm:w-9" aria-label="Undo last stroke" title={`Undo (${prefs.hotkeys.undo})`}>
                 <Undo2 className="h-4 w-4" />
               </button>
-              <button type="button" onClick={onClear} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta" aria-label="Clear canvas" title={`Clear (${prefs.hotkeys.clear})`}>
+              <button type="button" onClick={onClear} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 text-alta ring-1 ring-line hover:ring-alta sm:h-9 sm:w-9" aria-label="Clear canvas" title={`Clear (${prefs.hotkeys.clear})`}>
                 <Trash2 className="h-4 w-4" />
               </button>
-              <button type="button" onClick={handleDownloadPng} className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted" aria-label="Download PNG" title="Save">
+              <button type="button" onClick={handleDownloadPng} className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface2 ring-1 ring-line hover:ring-muted sm:h-9 sm:w-9" aria-label="Download PNG" title="Save">
                 <Download className="h-4 w-4" />
               </button>
             </div>

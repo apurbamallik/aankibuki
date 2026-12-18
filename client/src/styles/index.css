@@ -107,6 +107,11 @@
     radial-gradient(circle at 12% 18%, rgb(46 196 182 / 0.06), transparent 45%);
 }
 
+/* Soften the landing illustration while keeping the interface colors clear. */
+.hero-artwork {
+  filter: saturate(0.8);
+}
+
 /* White drawing card with a bold navy outline */
 .laalpaar {
   border: 3px solid rgb(var(--ink));

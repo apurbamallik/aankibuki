@@ -463,7 +463,7 @@ export function GameRoomView({
           aria-describedby="guess-character-count"
           autoComplete="off"
         />
-        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length}/80</span>
+        <span id="guess-character-count" className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">{input.length}</span>
         <button
           type="submit"
           disabled={inputDisabled || !input.trim()}
@@ -532,7 +532,7 @@ export function GameRoomView({
     <div className="alpona-bg flex min-h-[100dvh] flex-col text-ink">
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
-        <div className="mx-auto grid max-w-[1380px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5 sm:px-4 sm:py-2">
+        <div className="mx-auto grid max-w-[1380px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <span
               role="timer"
@@ -544,7 +544,8 @@ export function GameRoomView({
               <Timer className="h-4 w-4" /> {room.timeLeft}
             </span>
             <span className="font-display text-xs font-extrabold whitespace-nowrap sm:text-base">
-              Round {room.currentRound} of {room.totalRounds}
+              <span className="sm:hidden">R{room.currentRound}/{room.totalRounds}</span>
+              <span className="hidden sm:inline">Round {room.currentRound} of {room.totalRounds}</span>
             </span>
           </div>
 
@@ -653,7 +654,7 @@ export function GameRoomView({
             </div>
           )}
 
-          <div className="grid min-h-[200px] flex-1 grid-cols-[44%_56%] gap-2">
+          <div className="grid min-h-[160px] flex-1 grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-2 sm:min-h-[200px]">
             <div className="panel flex flex-col overflow-hidden p-1.5">
               {renderPlayersList(true)}
             </div>
