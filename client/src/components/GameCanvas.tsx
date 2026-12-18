@@ -3,6 +3,10 @@ import { Download, Eraser, PaintBucket, Paintbrush, Pencil, Trash2, Undo2 } from
 import type { ReactNode } from 'react';
 import type { DrawPoint, DrawTool, StrokeCommand } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
+import cursorBrushPng from '../assets/ui/cursor-brush.png';
+import cursorEraserPng from '../assets/ui/cursor-eraser.png';
+import cursorFillPng from '../assets/ui/cursor-fill.png';
+import cursorPencilPng from '../assets/ui/cursor-pencil.png';
 
 export const CANVAS_W = 1000;
 export const CANVAS_H = 660;
@@ -27,6 +31,13 @@ const PALETTE_COLORS = [
   '#92400E', // Chai Brown
   '#FDBA74', // Peach
 ] as const;
+
+const TOOL_CURSOR_PNG: Record<DrawTool, string> = {
+  pencil: cursorPencilPng,
+  brush: cursorBrushPng,
+  fill: cursorFillPng,
+  eraser: cursorEraserPng,
+};
 
 
 interface GameCanvasProps {
@@ -474,7 +485,7 @@ export function GameCanvas({
     { id: 'fill', label: 'Fill', icon: PaintBucket },
     { id: 'eraser', label: 'Eraser', icon: Eraser },
   ] as const;
-  const CursorIcon = tools.find((item) => item.id === tool)?.icon ?? Paintbrush;
+  const cursorIconSrc = TOOL_CURSOR_PNG[tool];
 
   return (
     <div className="flex flex-col gap-2">
@@ -500,9 +511,7 @@ export function GameCanvas({
             aria-hidden="true"
           >
             <span className="drawing-tool-cursor__dot" style={{ backgroundColor: tool === 'eraser' ? 'transparent' : `${color}44`, borderColor: color }} />
-            <span className="drawing-tool-cursor__icon" style={{ color: tool === 'eraser' ? '#64748B' : color }}>
-              <CursorIcon size={18} strokeWidth={2.5} />
-            </span>
+            <img className="drawing-tool-cursor__icon" src={cursorIconSrc} alt="" draggable={false} />
           </div>
         )}
         {!overlay && topRightSlot && (

@@ -5,6 +5,7 @@ import { useGamePreferences } from '../utils/gameSettings';
 import { AlponaStrip } from './Alpona';
 import { AvatarSvg } from './AvatarSvg';
 import { GameCanvas } from './GameCanvas';
+import { KashfulDecor } from './KashfulDecor';
 import { Confetti, Trophy, categoryEmoji } from './Illustrations';
 import { SettingsModal } from './Modals';
 
@@ -262,6 +263,7 @@ export function GameRoomView({
   };
 
   const inputDisabled = isDrawer && room.status === 'drawing';
+  const guessCharacterCount = [...input].filter((character) => !/\s/.test(character)).length;
   const placeholder = me?.isSpectator
     ? 'Spectators can chat…'
     : isDrawer
@@ -533,10 +535,14 @@ export function GameRoomView({
         <input
           className="min-h-8 min-w-0 flex-1 bg-transparent py-1 text-base font-semibold text-ink outline-none placeholder:text-muted/70"
           value={input}
-          maxLength={80}
+          maxLength={120}
           disabled={inputDisabled}
           placeholder={placeholder}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            const countWithoutSpaces = [...next].filter((character) => !/\s/.test(character)).length;
+            if (countWithoutSpaces <= 80) setInput(next);
+          }}
           onFocus={() => {
             setSendError('');
             if (window.matchMedia('(max-width: 1023px)').matches) setMobileTyping(true);
@@ -547,7 +553,7 @@ export function GameRoomView({
           autoComplete="off"
           enterKeyHint="send"
         />
-        <span id="guess-character-count" className="shrink-0 rounded-full bg-surface px-2 py-1 text-[11px] font-bold tabular-nums text-muted" aria-live="polite">{input.length || ''}</span>
+        <span id="guess-character-count" className="shrink-0 rounded-full bg-surface px-2 py-1 text-[11px] font-bold tabular-nums text-muted" aria-live="polite">{guessCharacterCount || ''}</span>
         <button
           type="submit"
           onMouseDown={(e) => e.preventDefault()}
@@ -597,8 +603,9 @@ export function GameRoomView({
 
   return (
     <div
-      className={`game-room alpona-bg flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
+      className={`game-room alpona-bg relative isolate flex min-h-[100dvh] flex-col text-ink ${mobileTyping ? 'game-room-typing' : ''}`}
     >
+      <KashfulDecor className="z-0" />
       {/* Top Guessing Bar: Timer + Round | Center GUESS THIS / Blanks | Settings + Leave */}
       <header className="sticky top-0 z-30 bg-nil text-white shadow-md">
         <div className="game-header-grid mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4">
@@ -673,7 +680,7 @@ export function GameRoomView({
       </header>
 
       {/* Main Game Workspace: Desktop = 3 Columns (Players | Canvas+ToolsBelow | Side Chat), Mobile = Canvas+Tools -> Side-by-Side Players+Chat */}
-      <main className="game-workspace mx-auto flex w-full max-w-[1800px] flex-1 flex-col gap-3 px-2 py-2 sm:px-4 sm:py-3 md:min-h-0 md:grid md:grid-cols-[150px_minmax(0,1fr)_230px] md:items-stretch md:gap-2 lg:grid-cols-[190px_minmax(0,1fr)_290px] lg:gap-3 xl:grid-cols-[230px_minmax(0,1fr)_340px]">
+      <main className="game-workspace relative z-10 mx-auto flex w-full max-w-[1800px] flex-1 flex-col gap-3 px-2 py-2 sm:px-4 sm:py-3 md:min-h-0 md:grid md:grid-cols-[150px_minmax(0,1fr)_230px] md:items-stretch md:gap-2 lg:grid-cols-[190px_minmax(0,1fr)_290px] lg:gap-3 xl:grid-cols-[230px_minmax(0,1fr)_340px]">
         {/* DESKTOP LEFT: Players */}
         <aside className="panel hidden min-h-0 p-2.5 md:flex md:flex-col md:overflow-hidden">
           <h2 className="mb-2 px-1 font-display text-base font-extrabold">
