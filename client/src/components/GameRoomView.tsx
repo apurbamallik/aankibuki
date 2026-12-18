@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Crown, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
+import { Check, Crown, Globe, Home, LogOut, Pencil, RotateCcw, Send, Settings, ThumbsDown, ThumbsUp, Timer } from 'lucide-react';
 import type { ChatMessage, PublicRoomSnapshot, RoomPlayer, StrokeCommand, WordChoice } from '../types';
 import { useGamePreferences } from '../utils/gameSettings';
 import { AlponaStrip } from './Alpona';
@@ -63,6 +63,7 @@ interface GameRoomViewProps {
   chatMessages: ChatMessage[];
   floatingReactions: FloatingReaction[];
   podiumData: { podium: RoomPlayer[]; standings: RoomPlayer[]; winner: RoomPlayer | null } | null;
+  onSetVisibility: (isPublic: boolean) => Promise<void>;
   onSelectWord: (wordId: string) => void;
   onEmitStroke: (stroke: StrokeCommand) => void;
   onUndoStroke: () => void;
@@ -154,6 +155,7 @@ export function GameRoomView({
   chatMessages,
   floatingReactions,
   podiumData,
+  onSetVisibility,
   onSelectWord,
   onEmitStroke,
   onUndoStroke,
@@ -166,6 +168,8 @@ export function GameRoomView({
 }: GameRoomViewProps) {
   const [prefs] = useGamePreferences();
   const [showSettings, setShowSettings] = useState(false);
+  const [visibilityPending, setVisibilityPending] = useState(false);
+  const [visibilityError, setVisibilityError] = useState('');
   const [input, setInput] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -198,6 +202,19 @@ export function GameRoomView({
     };
     if (emoji === '👍') onLikeDrawing(finishRating);
     else onSendReaction(emoji, finishRating);
+  };
+
+  const toggleVisibility = async () => {
+    if (!isHost || visibilityPending) return;
+    setVisibilityPending(true);
+    setVisibilityError('');
+    try {
+      await onSetVisibility(!room.isPublic);
+    } catch (error) {
+      setVisibilityError(error instanceof Error ? error.message : 'Could not update room visibility.');
+    } finally {
+      setVisibilityPending(false);
+    }
   };
 
   useEffect(() => {
@@ -655,6 +672,19 @@ export function GameRoomView({
           </div>
 
           <div className="order-2 flex items-center gap-1.5 sm:order-none">
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => void toggleVisibility()}
+                disabled={visibilityPending}
+                aria-label={`Room is ${room.isPublic ? 'public' : 'private'}. Make it ${room.isPublic ? 'private' : 'public'}`}
+                title={visibilityError || `Room is ${room.isPublic ? 'public' : 'private'}; click to make it ${room.isPublic ? 'private' : 'public'}`}
+                className={`flex h-8 items-center justify-center gap-1 rounded-full px-2 text-[10px] font-extrabold transition hover:bg-white/20 disabled:opacity-60 sm:h-9 sm:px-2.5 sm:text-xs ${room.isPublic ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/10 text-white'}`}
+              >
+                <Globe className="h-4 w-4" />
+                <span>{visibilityPending ? 'Saving' : room.isPublic ? 'Public' : 'Private'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowSettings(true)}
@@ -773,6 +803,7 @@ export function GameRoomView({
       </main>
 
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+      {visibilityError && <span className="sr-only" role="status">{visibilityError}</span>}
     </div>
   );
 }

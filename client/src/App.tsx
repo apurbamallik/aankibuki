@@ -687,6 +687,17 @@ function MainApp() {
       chatMessages={chatMessages}
       floatingReactions={floatingReactions}
       podiumData={podiumData}
+      onSetVisibility={async (isPublic) => {
+        const response = await emitWithAck<{
+          ok?: boolean;
+          error?: string;
+          room?: PublicRoomSnapshot;
+        }>('set_room_visibility', isPublic, 8000);
+        if (!response.ok || !response.room) {
+          throw new Error(response.error ?? 'Could not update room visibility. Please retry.');
+        }
+        setRoom(response.room);
+      }}
       onSelectWord={(wordId) => socket.emit('select_word', { wordId })}
       onEmitStroke={handleEmitStroke}
       onUndoStroke={() => {

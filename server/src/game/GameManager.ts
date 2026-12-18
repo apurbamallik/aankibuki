@@ -657,9 +657,6 @@ export class GameManager {
     const ctx = this.getSocketContext(socketId);
     if (!ctx) return { ok: false, error: 'Not in a room' };
     if (ctx.player.playerId !== ctx.room.hostId) return { ok: false, error: 'Only the host can change room visibility' };
-    if (ctx.room.status !== 'waiting' && ctx.room.status !== 'finished') {
-      return { ok: false, error: 'Cannot change room visibility during a game' };
-    }
     ctx.room.isPublic = isPublic;
     this.persistRoomMeta(ctx.room);
     const snapshot = this.toPublicSnapshot(ctx.room);
