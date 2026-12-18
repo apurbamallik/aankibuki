@@ -1,0 +1,27 @@
+{
+  "name": "aankibuki",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AANKIBUKI - Draw It. Guess It. Bangla Style! Real-time Bengali Banglish multiplayer drawing & guessing game.",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c yellow,cyan \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "dev:server": "npm --workspace=server run dev",
+    "dev:client": "npm --workspace=client run dev",
+    "build": "npm --workspace=server run build && npm --workspace=client run build",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck",
+    "test": "npm --workspace=server run test",
+    "seed": "npm --workspace=server run seed",
+    "discover": "npm --workspace=server run discover",
+    "start": "npm --workspace=server run start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

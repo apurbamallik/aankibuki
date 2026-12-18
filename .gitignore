@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.*.local
+*.log
+coverage/
+server/data/
+server/src/data/local-store.json
+server/src/data/local-store.tmp.json
+.DS_Store
+Thumbs.db
