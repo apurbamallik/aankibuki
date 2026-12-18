@@ -60,6 +60,25 @@ function MessageBubble({
   );
 }
 
+function PlayerChatBubble({ text, messageId }: { text: string; messageId: string }) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    setVisible(true);
+    const timeout = window.setTimeout(() => setVisible(false), 2_000);
+    return () => window.clearTimeout(timeout);
+  }, [messageId]);
+
+  if (!visible) return null;
+  return (
+    <div className="flex min-w-0 justify-end" aria-label={`Player said: ${text}`}>
+      <span className="relative max-w-[82%] truncate rounded-xl rounded-br-sm border border-line/60 bg-white px-2 py-1 text-[10px] font-semibold leading-tight text-ink shadow-sm after:absolute after:-bottom-1 after:right-2 after:h-2 after:w-2 after:rotate-45 after:border-b after:border-r after:border-line/60 after:bg-white after:content-[''] sm:text-[11px]">
+        {text}
+      </span>
+    </div>
+  );
+}
+
 interface GameRoomViewProps {
   room: PublicRoomSnapshot;
   myPlayerId: string;
@@ -488,11 +507,7 @@ export function GameRoomView({
             className={`flex flex-col gap-1 rounded-xl border border-line/70 px-2 py-1.5 ${rowCls} ${p.connected ? '' : 'opacity-45'}`}
           >
             {bubbleText && (
-              <div className="flex min-w-0 justify-end" aria-label={`${p.nickname} said: ${bubbleText}`}>
-                <span className="relative max-w-[82%] truncate rounded-xl rounded-br-sm border border-line/60 bg-white px-2 py-1 text-[10px] font-semibold leading-tight text-ink shadow-sm after:absolute after:-bottom-1 after:right-2 after:h-2 after:w-2 after:rotate-45 after:border-b after:border-r after:border-line/60 after:bg-white after:content-[''] sm:text-[11px]">
-                  {bubbleText}
-                </span>
-              </div>
+              <PlayerChatBubble key={latestPlayerMessage!.id} messageId={latestPlayerMessage!.id} text={bubbleText} />
             )}
             <div className="flex min-w-0 items-center justify-between gap-1.5">
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
