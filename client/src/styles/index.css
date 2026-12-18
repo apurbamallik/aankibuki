@@ -516,6 +516,10 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-bulb { animation: ak-pulse-glow 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .ak-kash-sway { animation: ak-kash-sway 4.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
 .ak-kash-sway-reverse { animation: ak-kash-sway-reverse 5.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.ak-kashful-landing .ak-kash-cluster { width: 76px; height: 112px; opacity: 0.62; }
+@media (min-width: 768px) {
+  .ak-kashful-landing .ak-kash-cluster { width: 102px; height: 152px; }
+}
 @keyframes ak-kash-sway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
 @keyframes ak-kash-sway-reverse { 0%,100% { transform: rotate(2deg); } 50% { transform: rotate(-2.5deg); } }
 .drawing-canvas-drawable { cursor: crosshair; }

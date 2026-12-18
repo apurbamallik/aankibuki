@@ -34,8 +34,7 @@ function HeritageBackdrop() {
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       {/* Subtle warm cream-gold sky wash & sunlit glow */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(255,219,120,0.22),transparent_60%),radial-gradient(ellipse_at_18%_25%,rgba(255,233,170,0.28),transparent_55%)] dark:opacity-25" />
-      <KashfulDecor />
-
+      <KashfulDecor className="ak-kashful-landing" />
       {/* Drifting clouds */}
       <img
         src={cloud1Png}
