@@ -582,6 +582,10 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
   0%, 100% { transform: translateX(0px); }
   50% { transform: translateX(22px); }
 }
+@keyframes ak-cloud-cross-sky {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100vw + 18rem)); }
+}
 @keyframes ak-hero-float {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-5px); }
@@ -591,6 +595,8 @@ body.game-ui { font-family: 'Hind Siliguri', system-ui, sans-serif; }
 .ak-bulb-glow { animation: ak-bulb-glow 2.4s ease-in-out infinite; }
 .ak-cloud-drift { animation: ak-cloud-drift 11s ease-in-out infinite; }
 .ak-cloud-drift-slow { animation: ak-cloud-drift 15s ease-in-out infinite reverse; }
+.ak-sky-cloud { animation: ak-cloud-cross-sky 86s linear infinite; will-change: transform; }
+.ak-sky-cloud--slow { animation-duration: 112s; animation-delay: -48s; }
 .ak-hero-float { animation: ak-hero-float 5.2s ease-in-out infinite; }
 
 @keyframes ak-bridge-sway { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }

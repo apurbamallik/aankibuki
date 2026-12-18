@@ -40,13 +40,13 @@ function HeritageBackdrop() {
         src={cloud1Png}
         alt=""
         draggable={false}
-        className="ak-cloud-drift absolute left-[4%] top-[19%] w-24 opacity-45 dark:opacity-15"
+        className="ak-sky-cloud absolute left-[-7rem] top-[19%] w-24 opacity-45 dark:opacity-15"
       />
       <img
         src={cloud2Png}
         alt=""
         draggable={false}
-        className="ak-cloud-drift-slow absolute right-[4%] top-[15%] w-28 opacity-45 dark:opacity-15"
+        className="ak-sky-cloud ak-sky-cloud--slow absolute left-[-8rem] top-[15%] w-28 opacity-45 dark:opacity-15"
       />
 
       {/* Left Victoria Memorial & tree silhouette */}
