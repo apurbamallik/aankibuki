@@ -106,6 +106,7 @@ export interface RoomRuntime {
   mixedLongWordChanceUsed: boolean;
   usedWordIds: Set<string>;
   usedCanonicalKeys: Set<string>;
+  recentRoomWords: Array<{ wordId: string; canonicalKey: string }>;
   correctGuessOrder: string[];
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
@@ -454,6 +455,7 @@ export class GameManager {
       mixedLongWordChanceUsed: false,
       usedWordIds: new Set<string>(),
       usedCanonicalKeys: new Set<string>(),
+      recentRoomWords: [],
       correctGuessOrder: [],
       phaseTimer: null,
       transitionTimer: null,
@@ -833,6 +835,7 @@ export class GameManager {
     room.turnOrder = activePlayers.map((p) => p.playerId);
     room.usedWordIds.clear();
     room.usedCanonicalKeys.clear();
+    room.recentRoomWords = [];
     room.mixedLongWordChanceUsed = false;
     room.canvasHistory = [];
     room.lastRevealedWord = null;
@@ -1091,14 +1094,23 @@ export class GameManager {
     room.revealedIndices.clear();
     room.correctGuessOrder = [];
     room.canvasHistory = [];
-    room.usedWordIds.add(chosen.wordId);
-    room.usedCanonicalKeys.add(chosen.canonicalKey);
+    const markRecentRoomWord = (word: WordEntry) => {
+      room.usedWordIds.add(word.wordId);
+      room.usedCanonicalKeys.add(word.canonicalKey);
+      room.recentRoomWords.push({ wordId: word.wordId, canonicalKey: word.canonicalKey });
+      while (room.recentRoomWords.length > 100) {
+        const expired = room.recentRoomWords.shift();
+        if (!expired) break;
+        room.usedWordIds.delete(expired.wordId);
+        room.usedCanonicalKeys.delete(expired.canonicalKey);
+      }
+    };
+    markRecentRoomWord(chosen);
 
     const activePlayerIds = room.players.filter((p) => !p.isSpectator).map((p) => p.playerId);
     if (comboParts && comboParts.length > 0) {
       for (const src of comboParts) {
-        room.usedWordIds.add(src.wordId);
-        room.usedCanonicalKeys.add(src.canonicalKey);
+        markRecentRoomWord(src);
         this.selector.markWordUsed(src, room.roomId, activePlayerIds);
       }
     } else {

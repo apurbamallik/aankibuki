@@ -11,6 +11,7 @@ import { CATALOG_USER_EXPANDED_2 } from './catalogUserExpanded2.js';
 import { CATALOG_USER_EXPANDED_3 } from './catalogUserExpanded3.js';
 import { CATALOG_USER_EXPANDED_4 } from './catalogUserExpanded4.js';
 import { CATALOG_USER_EXPANDED_5 } from './catalogUserExpanded5.js';
+import { CATALOG_MEANING_FOCUSED } from './catalogMeaningFocused.js';
 import { WordEntry } from '../types.js';
 import { validateAndBuildWord } from '../word-engine/wordValidator.js';
 
@@ -28,6 +29,7 @@ const ALL_RAW_CATALOGS: readonly (readonly SeedTuple[])[] = [
   CATALOG_USER_EXPANDED_3,
   CATALOG_USER_EXPANDED_4,
   CATALOG_USER_EXPANDED_5,
+  CATALOG_MEANING_FOCUSED,
 ];
 
 export function buildCuratedWordDatabase(): {
