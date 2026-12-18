@@ -180,6 +180,8 @@ export function GameCanvas({
   const [tool, setTool] = useState<DrawTool>('brush');
   const [color, setColor] = useState<string>('#1E1B2E');
   const [size, setSize] = useState<number>(7);
+  const drawingCursorRef = useRef<HTMLDivElement | null>(null);
+  const pointerPositionRef = useRef<{ clientX: number; clientY: number; pointerType: string } | null>(null);
   const lastNonEraserToolRef = useRef<DrawTool>('brush');
   const strokeSizeRef = useRef<number>(7);
 
@@ -201,6 +203,43 @@ export function GameCanvas({
     }
     setTool(nextTool);
   }, []);
+
+  const syncDrawingCursor = useCallback(() => {
+    const cursor = drawingCursorRef.current;
+    const canvas = canvasRef.current;
+    const pointer = pointerPositionRef.current;
+    if (!cursor || !canvas || !canDraw || !pointer || pointer.pointerType === 'touch') {
+      if (cursor) cursor.style.visibility = 'hidden';
+      return;
+    }
+
+    const frame = canvas.parentElement;
+    if (!frame) return;
+    const frameRect = frame.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    cursor.style.left = `${pointer.clientX - frameRect.left}px`;
+    cursor.style.top = `${pointer.clientY - frameRect.top}px`;
+    cursor.style.setProperty('--draw-cursor-size', `${Math.max(2, size * canvasRect.width / CANVAS_W)}px`);
+    cursor.style.visibility = 'visible';
+  }, [canDraw, size]);
+
+  const trackDrawingCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointerPositionRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      pointerType: e.pointerType,
+    };
+    syncDrawingCursor();
+  };
+
+  const hideDrawingCursor = () => {
+    pointerPositionRef.current = null;
+    if (drawingCursorRef.current) drawingCursorRef.current.style.visibility = 'hidden';
+  };
+
+  useEffect(() => {
+    syncDrawingCursor();
+  }, [syncDrawingCursor, tool, color]);
 
   useEffect(() => {
     if (!canDraw) return;
@@ -315,6 +354,7 @@ export function GameCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    trackDrawingCursor(e);
     if (!canDraw || !isDrawingRef.current) return;
     e.preventDefault();
     const pt = getNormalizedPoint(e);
@@ -389,6 +429,7 @@ export function GameCanvas({
     { id: 'fill', label: 'Fill', icon: PaintBucket },
     { id: 'eraser', label: 'Eraser', icon: Eraser },
   ] as const;
+  const CursorIcon = tools.find((item) => item.id === tool)?.icon ?? Paintbrush;
 
   return (
     <div className="flex flex-col gap-2">
@@ -399,11 +440,26 @@ export function GameCanvas({
           height={CANVAS_H}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
+          onPointerEnter={trackDrawingCursor}
+          onPointerLeave={hideDrawingCursor}
           onPointerUp={finishStroke}
           onPointerCancel={finishStroke}
           aria-label="Drawing canvas"
-          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'cursor-crosshair' : 'cursor-default'}`}
+          className={`block h-[50dvh] w-full touch-none select-none md:aspect-[1000/660] md:h-auto ${canDraw ? 'drawing-canvas-drawable cursor-none' : 'cursor-default'}`}
         />
+        {canDraw && (
+          <div
+            ref={drawingCursorRef}
+            className="drawing-tool-cursor"
+            data-tool={tool}
+            aria-hidden="true"
+          >
+            <span className="drawing-tool-cursor__dot" style={{ backgroundColor: tool === 'eraser' ? 'transparent' : `${color}44`, borderColor: color }} />
+            <span className="drawing-tool-cursor__icon" style={{ color: tool === 'eraser' ? '#64748B' : color }}>
+              <CursorIcon size={18} strokeWidth={2.5} />
+            </span>
+          </div>
+        )}
         {!overlay && topRightSlot && (
           <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
             {topRightSlot}
