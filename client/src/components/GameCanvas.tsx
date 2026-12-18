@@ -30,8 +30,16 @@ const PALETTE_COLORS = [
 
 function getPaintCursor(tool: DrawTool): string {
   if (tool === 'pencil') {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="m4 28 4-10L22 4l7 7-14 14z" fill="#ffc83d" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m4 28 4-10 7 7z" fill="#fff3d6" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m8 18 7 7" stroke="#14213d" stroke-width="1.5"/></svg>';
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 4 28, crosshair`;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><path d="m3 32 5-11L25 4l8 8-17 17z" fill="#ffc83d" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m8 21 8 8" stroke="#fff7df" stroke-width="2"/><path d="m3 32 5-11 8 8z" fill="#f2c99a" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m3 32 4-2-2-2z" fill="#14213d"/><path d="m23 6 7 7" stroke="#fff3d6" stroke-width="2"/></svg>';
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 3 32, crosshair`;
+  }
+  if (tool === 'brush') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><path d="m4 31 4-10L23 5q2-2 4 0l4 4q2 2 0 4L14 29z" fill="#c98c52" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m4 31 4-10 9 8z" fill="#f4e6cb" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m8 21 9 8" stroke="#2f6fd6" stroke-width="2"/><path d="m24 7 5 5" stroke="#fff" stroke-width="2"/></svg>';
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 4 31, crosshair`;
+  }
+  if (tool === 'fill') {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><path d="m4 31 4-8 3 5z" fill="#2f6fd6" stroke="#14213d" stroke-width="1.8" stroke-linejoin="round"/><path d="m8 22 9-15q1-2 3-1l8 5q2 1 1 3l-9 14q-1 2-3 1l-8-5q-2-1-1-2Z" fill="#ffc83d" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m14 12 10 6" stroke="#fff3d6" stroke-width="2"/><path d="M28 19q5 5 0 9-5-4 0-9Z" fill="#2f6fd6" stroke="#14213d" stroke-width="1.4"/></svg>';
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 4 31, crosshair`;
   }
   if (tool === 'eraser') {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="m5 21 14-14q2-2 4 0l5 5q2 2 0 4L14 30q-2 2-4 0l-5-5q-2-2 0-4Z" fill="#ff8fb1" stroke="#14213d" stroke-width="2" stroke-linejoin="round"/><path d="m10 26 11-11" stroke="#fff" stroke-width="2"/></svg>';
