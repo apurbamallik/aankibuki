@@ -848,12 +848,6 @@ export function GameRoomView({
             topRightSlot={canvasThumbsSlot}
             boardMessages={boardMessages}
           />
-          {room.status === 'drawing' && me?.hasGuessedThisTurn && secretWord && (
-            <div className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-patra/30 bg-white/95 px-3 py-2 text-center shadow-sm" role="status">
-              <Check className="h-4 w-4 shrink-0 text-patra-deep" />
-              <span className="text-xs font-bold text-ink sm:text-sm">You guessed it: <strong>{secretWord.word}</strong></span>
-            </div>
-          )}
           {room.status === 'round_end' && room.correctGuessCount === 0 && room.lastRevealedWord && (
             <div className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-haldi/50 bg-white/95 px-3 py-2 text-center shadow-sm" role="status">
               <span className="text-xs font-bold text-ink sm:text-sm">Nobody guessed it. The word was: <strong>{room.lastRevealedWord}</strong></span>
