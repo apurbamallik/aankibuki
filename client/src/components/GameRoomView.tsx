@@ -243,6 +243,7 @@ export function GameRoomView({
   const [showCorrectGuessConfetti, setShowCorrectGuessConfetti] = useState(false);
   const desktopChatRef = useRef<HTMLDivElement | null>(null);
   const mobileChatRef = useRef<HTMLDivElement | null>(null);
+  const chatStickToBottomRef = useRef(true);
   const mobileGuessFormRef = useRef<HTMLDivElement | null>(null);
 
   const me = room.players.find((p) => p.playerId === myPlayerId);
@@ -290,11 +291,16 @@ export function GameRoomView({
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       for (const chat of [desktopChatRef.current, mobileChatRef.current]) {
-        if (chat) chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' });
+        if (chat && chatStickToBottomRef.current) chat.scrollTop = chat.scrollHeight;
       }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [chatMessages.length]);
+
+  const updateChatStickPosition = (event: React.UIEvent<HTMLDivElement>) => {
+    const chat = event.currentTarget;
+    chatStickToBottomRef.current = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 48;
+  };
 
   useEffect(() => {
     if (!chatMessages.length) return;
@@ -873,7 +879,7 @@ export function GameRoomView({
           <div className="border-b border-line px-3 py-2 font-display text-sm font-extrabold">
             Live Chat & Guesses
           </div>
-          <div ref={desktopChatRef} className="scroll-thin flex-1 divide-y divide-line/35 overflow-y-auto" aria-live="polite">
+          <div ref={desktopChatRef} onScroll={updateChatStickPosition} className="scroll-thin flex-1 divide-y divide-line/35 overflow-y-auto" aria-live="polite">
             {renderChatMessages()}
           </div>
           {guessForm}
@@ -900,6 +906,7 @@ export function GameRoomView({
               <h2 className="border-b border-line px-2.5 py-2 font-display text-sm font-extrabold">Chat</h2>
               <div
                 ref={mobileChatRef}
+                onScroll={updateChatStickPosition}
                 className="scroll-thin max-h-[34dvh] flex-1 divide-y divide-line/35 overflow-y-auto"
                 aria-live="polite"
               >

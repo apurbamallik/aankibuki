@@ -378,6 +378,10 @@
     max-height: none;
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scroll-behavior: auto;
   }
 
   .game-room .mobile-chat-panels h2 {
