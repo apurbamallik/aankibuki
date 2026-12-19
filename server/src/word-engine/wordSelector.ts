@@ -11,6 +11,7 @@ export interface WordSelectionInput {
   usedWordIds: ReadonlySet<string>;
   usedCanonicalKeys: ReadonlySet<string>;
   playerIds: string[];
+  offeredWordIds?: ReadonlySet<string>;
   allowRareLongWord?: boolean;
 }
 
@@ -221,6 +222,7 @@ export class WordSelector {
       input.playerIds,
       config.playerHistoryDurationHours,
     );
+    const recentGlobalWordIds = this.store.getRecentGlobalWordIds(300);
     const cooldownCutoffMs = Date.now() - Math.max(0, config.recentWordCooldownMinutes) * 60_000;
 
     // Tiered weighted priority buckets
@@ -228,20 +230,25 @@ export class WordSelector {
     const tier2CooledDown: WordEntry[] = [];
     const tier3OtherUnseenByPlayers: WordEntry[] = [];
     const tier4RecentlySeenByPlayers: WordEntry[] = [];
+    const tier5RecentlyOfferedInRoom: WordEntry[] = [];
 
     for (const w of candidates) {
       const seenByPlayer = recentPlayerWordIds.has(w.wordId);
       const lastUsedMs = w.lastUsedAt ? Date.parse(w.lastUsedAt) : 0;
       const cooldownPassed = !w.lastUsedAt || lastUsedMs <= cooldownCutoffMs;
 
-      if (!seenByPlayer && w.usageCount === 0) {
+      if (input.offeredWordIds?.has(w.wordId)) {
+        tier5RecentlyOfferedInRoom.push(w);
+      } else if (!seenByPlayer && w.usageCount === 0 && !recentGlobalWordIds.has(w.wordId)) {
         tier1NeverUsed.push(w);
-      } else if (!seenByPlayer && cooldownPassed) {
+      } else if (!seenByPlayer && cooldownPassed && !recentGlobalWordIds.has(w.wordId)) {
         tier2CooledDown.push(w);
-      } else if (!seenByPlayer) {
+      } else if (!seenByPlayer && !recentGlobalWordIds.has(w.wordId)) {
         tier3OtherUnseenByPlayers.push(w);
-      } else {
+      } else if (!recentGlobalWordIds.has(w.wordId)) {
         tier4RecentlySeenByPlayers.push(w);
+      } else {
+        tier5RecentlyOfferedInRoom.push(w);
       }
     }
 
@@ -250,6 +257,7 @@ export class WordSelector {
       tier2CooledDown,
       tier3OtherUnseenByPlayers,
       tier4RecentlySeenByPlayers,
+      tier5RecentlyOfferedInRoom,
     ];
 
     const takeFromTiers = (tiers: WordEntry[][], count: number, excludedKeys = new Set<string>()): WordEntry[] => {

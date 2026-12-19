@@ -1357,6 +1357,10 @@ export class DataStore {
     return out;
   }
 
+  getRecentGlobalWordIds(limit = 300): Set<string> {
+    return new Set(this.wordUsageHistory.slice(-Math.max(1, limit)).map((record) => record.wordId));
+  }
+
   upsertPlayer(player: PlayerRecord): PlayerRecord {
     const existing = this.players.get(player.playerId);
     const merged: PlayerRecord = existing

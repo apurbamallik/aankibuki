@@ -107,6 +107,7 @@ export interface RoomRuntime {
   usedWordIds: Set<string>;
   usedCanonicalKeys: Set<string>;
   recentRoomWords: Array<{ wordId: string; canonicalKey: string }>;
+  offeredWordIds: Set<string>;
   correctGuessOrder: string[];
   phaseTimer: NodeJS.Timeout | null;
   transitionTimer: NodeJS.Timeout | null;
@@ -456,6 +457,7 @@ export class GameManager {
       usedWordIds: new Set<string>(),
       usedCanonicalKeys: new Set<string>(),
       recentRoomWords: [],
+      offeredWordIds: new Set<string>(),
       correctGuessOrder: [],
       phaseTimer: null,
       transitionTimer: null,
@@ -836,6 +838,7 @@ export class GameManager {
     room.usedWordIds.clear();
     room.usedCanonicalKeys.clear();
     room.recentRoomWords = [];
+    room.offeredWordIds.clear();
     room.mixedLongWordChanceUsed = false;
     room.canvasHistory = [];
     room.lastRevealedWord = null;
@@ -939,6 +942,7 @@ export class GameManager {
       settings: room.settings,
       usedWordIds: room.usedWordIds,
       usedCanonicalKeys: room.usedCanonicalKeys,
+      offeredWordIds: room.offeredWordIds,
       playerIds,
       allowRareLongWord: !isCombo && rareLongWordOpportunity,
     });
@@ -1001,6 +1005,7 @@ export class GameManager {
     room.drawingDislikeCount = 0;
     room.secretWord = null;
     room.pendingChoices = choices;
+    for (const choice of choices) room.offeredWordIds.add(choice.wordId);
     room.pendingComboSources = comboSources;
     room.revealedIndices.clear();
     room.hintRevealTimes = [];
