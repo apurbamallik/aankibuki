@@ -128,7 +128,7 @@ export interface GameManagerOptions {
 
 const CORRECT_GUESS_SPEED_POINTS = 100;
 const FIRST_CORRECT_GUESS_BONUS = 25;
-const DRAWER_POINTS_PER_CORRECT_GUESS = 10;
+const DRAWER_POINTS_PER_CORRECT_GUESS = 15;
 
 export function createDefaultSettings(partial?: Partial<RoomSettings>): RoomSettings {
   return RoomSettingsSchema.parse(partial ?? {});
