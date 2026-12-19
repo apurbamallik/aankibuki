@@ -452,18 +452,6 @@ export function HomePage({
         </section>
       </main>
 
-      <footer className="relative z-20 flex justify-center px-3 py-2">
-        <a
-          href="https://www.linkedin.com/in/apurbamallik"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[10px] font-medium text-muted/65 transition-colors hover:text-muted focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-haldi"
-          aria-label="Developed by Apurba Mallik. Open LinkedIn profile in a new tab."
-        >
-          Developed by Apurba Mallik
-        </a>
-      </footer>
-
       {/* Bottom decorative Bengali pattern border */}
       <AlponaStrip className="relative z-20 shrink-0 shadow-[0_-2px_6px_rgba(200,32,47,0.18)]" />
 
