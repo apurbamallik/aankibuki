@@ -935,7 +935,7 @@ export class GameManager {
       room.currentRound === room.totalRounds &&
       !room.mixedLongWordChanceUsed;
     if (rareLongWordOpportunity) room.mixedLongWordChanceUsed = true;
-    const offerRareLongCombo = isCombo && rareLongWordOpportunity && Math.random() < 0.08;
+    const offerRareLongCombo = isCombo && rareLongWordOpportunity && Math.random() < 0.3;
     const { choices: rawChoices } = this.selector.selectWordChoices({
       roomId: room.roomId,
       count: isCombo ? room.settings.wordChoices * 2 : room.settings.wordChoices,

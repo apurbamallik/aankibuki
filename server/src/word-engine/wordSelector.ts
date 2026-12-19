@@ -15,7 +15,7 @@ export interface WordSelectionInput {
   allowRareLongWord?: boolean;
 }
 
-const RARE_LONG_WORD_CHANCE = 0.08;
+const RARE_LONG_WORD_CHANCE = 0.3;
 
 function maybeOfferRareLongWord(
   choices: WordEntry[],
