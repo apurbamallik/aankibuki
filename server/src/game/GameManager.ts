@@ -1491,7 +1491,7 @@ export class GameManager {
           const drawDurationMs = drawTime * 1000;
           const elapsedMs = Math.max(0, Date.now() - room.drawingStartedAt);
           const timeRemainingRatio = Math.max(0, Math.min(1, 1 - elapsedMs / drawDurationMs));
-          const speedBonus = Math.floor(timeRemainingRatio * CORRECT_GUESS_SPEED_POINTS);
+          const speedBonus = Math.max(25, Math.floor(timeRemainingRatio * CORRECT_GUESS_SPEED_POINTS));
           const firstGuessBonus = isFirstCorrectGuess ? FIRST_CORRECT_GUESS_BONUS : 0;
           const guesserPoints = speedBonus + firstGuessBonus;
           player.roundScore += guesserPoints;
