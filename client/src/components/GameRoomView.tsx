@@ -783,9 +783,10 @@ export function GameRoomView({
                 type="button"
                 onClick={() => void toggleVisibility()}
                 disabled={visibilityPending}
+                data-visibility={room.isPublic ? 'public' : 'private'}
                 aria-label={`Room is ${room.isPublic ? 'public' : 'private'}. Make it ${room.isPublic ? 'private' : 'public'}`}
                 title={visibilityError || `Room is ${room.isPublic ? 'public' : 'private'}; click to make it ${room.isPublic ? 'private' : 'public'}`}
-                className={`flex h-8 items-center justify-center gap-1 rounded-full px-2 text-[10px] font-extrabold transition hover:bg-white/20 disabled:opacity-60 sm:h-9 sm:px-2.5 sm:text-xs ${room.isPublic ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/10 text-white'}`}
+                className={`room-visibility-toggle flex h-8 items-center justify-center gap-1 rounded-full border px-2 text-[10px] font-extrabold transition hover:bg-white/20 disabled:opacity-60 sm:h-9 sm:px-2.5 sm:text-xs ${room.isPublic ? 'border-emerald-300/40 bg-emerald-400/20 text-emerald-100' : 'border-white/30 bg-white/10 text-white'}`}
               >
                 <Globe className="h-4 w-4" />
                 <span>{visibilityPending ? 'Saving' : room.isPublic ? 'Public' : 'Private'}</span>
