@@ -126,7 +126,7 @@ export interface GameManagerOptions {
   finishedRoomTtlMs?: number;
 }
 
-const CORRECT_GUESS_SPEED_POINTS = 200;
+const CORRECT_GUESS_SPEED_POINTS = 300;
 const FIRST_CORRECT_GUESS_BONUS = 25;
 const DRAWER_POINTS_PER_CORRECT_GUESS = 15;
 
